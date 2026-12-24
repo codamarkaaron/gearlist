@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GearList</title>
+  <title>GearListerPro</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -30,11 +30,7 @@
     .nav a.active, .nav a:hover { background: rgba(255,255,255,0.06); color: #fff; }
     .main { flex: 1; padding: 32px; padding-top: 142px; overflow-y: auto; position: relative; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; }
-    #new-btn {
-      position: absolute;
-      top: 32px;
-      right: 32px;
-    }
+    #new-btn { position: absolute; top: 32px; right: 32px; }
     h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
     .subtitle { color: #71717a; font-size: 14px; margin-top: 4px; }
     .btn {
@@ -67,30 +63,66 @@
       border-radius: 8px; padding: 10px 14px; color: #fff; font-size: 14px;
     }
     input:focus, select:focus, textarea:focus { outline: none; border-color: rgba(245,158,11,0.5); }
+    .hint { font-size: 12px; color: #71717a; margin-top: 4px; }
     .full { grid-column: 1 / -1; }
     .dropzone {
       border: 1px dashed rgba(255,255,255,0.15); border-radius: 8px;
       padding: 20px; text-align: center; color: #71717a; font-size: 13px; cursor: pointer;
     }
     .dropzone.drag { border-color: #f59e0b; background: rgba(245,158,11,0.05); }
-    .photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .photo-thumb { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(255,255,255,0.1); }
-    .photo-remove { position: absolute; top: -6px; right: -6px; background: #ef4444; color: #fff; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; cursor: pointer; }
-    .photo-wrap { position: relative; }
+    .photos { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .photo-wrap { position: relative; width: 84px; }
+    .photo-thumb { width: 84px; height: 84px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(255,255,255,0.1); display: block; }
+    .photo-remove {
+      position: absolute; top: -6px; right: -6px; background: #ef4444; color: #fff;
+      border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; cursor: pointer;
+    }
+    .photo-main {
+      position: absolute; left: 4px; bottom: 28px; background: rgba(0,0,0,0.72); color: #f59e0b;
+      border: none; border-radius: 4px; font-size: 10px; font-weight: 600; padding: 2px 5px; cursor: pointer;
+    }
+    .main-badge {
+      position: absolute; left: 4px; bottom: 28px; background: #f59e0b; color: #000;
+      font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 4px;
+    }
+    .photo-tools { display: flex; gap: 4px; margin-top: 4px; }
+    .photo-tools button {
+      flex: 1; background: rgba(255,255,255,0.08); border: none; color: #fff;
+      border-radius: 4px; font-size: 13px; padding: 2px 0; cursor: pointer;
+    }
+    .photo-tools button:disabled { opacity: 0.3; cursor: default; }
+    .list-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; align-items: center; }
+    .filters input, .filters select { width: auto; padding: 8px 10px; font-size: 13px; }
+    .check { display: flex; align-items: center; gap: 6px; color: #a1a1aa; font-size: 13px; margin: 0; }
+    .check input { width: auto; accent-color: #f59e0b; }
+    .bulk-bar {
+      display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+      background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.25);
+      border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; font-size: 13px;
+    }
     .listing-row {
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
       padding: 16px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
     }
     .listing-row:last-child { border-bottom: none; }
+    .listing-main { display: flex; gap: 12px; align-items: center; min-width: 0; }
+    .row-check { width: 16px; height: 16px; accent-color: #f59e0b; flex-shrink: 0; }
+    .thumb-sm { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; }
     .status { display: flex; align-items: center; gap: 6px; font-size: 13px; }
     .dot { width: 6px; height: 6px; border-radius: 50%; }
     .green { background: #34d399; }
-    .amber { background: #f59e0b; }
     .gray { background: #71717a; }
-    .actions { display: flex; gap: 16px; align-items: center; font-size: 13px; color: #a1a1aa; }
-    .mark, .edit-btn { background: none; border: none; color: #a1a1aa; cursor: pointer; font-size: 13px; }
-    .mark:hover, .edit-btn:hover { color: #fff; }
-    .empty { color: #71717a; text-align: center; padding: 32px; }
+    .actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13px; color: #a1a1aa; justify-content: flex-end; }
+    .mark, .edit-btn, .dup-btn, .del-btn, .linkish {
+      background: none; border: none; color: #a1a1aa; cursor: pointer; font-size: 13px; padding: 0;
+    }
+    .mark:hover, .edit-btn:hover, .dup-btn:hover, .linkish:hover { color: #fff; }
+    .del-btn { color: #f87171; }
+    .del-btn:hover { color: #fca5a5; }
+    .note-line { color: #71717a; font-size: 12px; margin-top: 2px; }
+    .empty { color: #71717a; text-align: center; padding: 28px 16px; }
+    .empty-cta { margin-top: 14px; }
     .toast {
       position: fixed; bottom: 20px; right: 20px; background: #18181b; border: 1px solid rgba(255,255,255,0.1);
       padding: 12px 16px; border-radius: 8px; font-size: 14px; display: none; z-index: 100;
@@ -104,8 +136,8 @@
       .main { padding: 20px; padding-top: 20px; }
       #new-btn { position: static; }
       .header { flex-direction: column; gap: 16px; }
-      .listing-row { flex-direction: column; align-items: flex-start; gap: 8px; }
-      .actions { width: 100%; justify-content: space-between; }
+      .listing-row { flex-direction: column; align-items: flex-start; }
+      .actions { width: 100%; justify-content: flex-start; }
     }
   </style>
 </head>
@@ -160,8 +192,13 @@
                 <textarea id="description" rows="5" placeholder="Excellent condition with original case..."></textarea>
                 <div class="ai-row">
                   <button type="button" class="btn btn-sm btn-secondary" id="ai-desc">Generate description</button>
-                  <span style="font-size:12px;color:#71717a">Uses title + condition</span>
+                  <span class="hint" style="margin:0">Uses title + condition</span>
                 </div>
+              </div>
+              <div class="full">
+                <label>Private notes</label>
+                <textarea id="notes" rows="2" placeholder="Cost, buyer interest, repairs, what you paid..."></textarea>
+                <div class="hint">Stays on this dashboard only. Not part of the public description.</div>
               </div>
               <div>
                 <label>Condition</label>
@@ -177,6 +214,7 @@
                 <label>Photos</label>
                 <div class="dropzone" id="dropzone">Drop photos or click to upload</div>
                 <input type="file" id="file-input" accept="image/*" multiple style="display:none">
+                <div class="hint">First photo is the main image. Use the arrows to reorder.</div>
                 <div class="photos" id="photos"></div>
               </div>
             </div>
@@ -190,10 +228,37 @@
 
       <div id="view-listings" style="display:none">
         <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div class="list-head">
             <h2 style="margin:0">All Listings</h2>
-            <input type="text" id="search" placeholder="Search" style="width:180px">
+            <button type="button" class="btn btn-sm btn-secondary" id="export-btn">Export CSV</button>
           </div>
+          <div class="filters">
+            <input type="text" id="search" placeholder="Search" style="width:150px">
+            <select id="filter-status">
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="sold">Sold</option>
+            </select>
+            <select id="filter-condition">
+              <option value="">Any condition</option>
+              <option>Excellent</option>
+              <option>Very Good</option>
+              <option>Good</option>
+              <option>Fair</option>
+              <option>Poor</option>
+            </select>
+            <input type="number" id="filter-min" placeholder="Min $" style="width:90px">
+            <input type="number" id="filter-max" placeholder="Max $" style="width:90px">
+            <label class="check"><input type="checkbox" id="filter-photos"> Has photos</label>
+            <select id="filter-sort">
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="price-desc">Price high</option>
+              <option value="price-asc">Price low</option>
+              <option value="title">Title A–Z</option>
+            </select>
+          </div>
+          <div id="bulk-bar" class="bulk-bar" style="display:none"></div>
           <div id="all-list"></div>
         </div>
       </div>
@@ -229,6 +294,13 @@
   <script>
     let listings = JSON.parse(localStorage.getItem('gearlist') || '[]');
     let currentPhotos = [];
+    const selected = new Set();
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;'
+      }[c]));
+    }
 
     function save() {
       localStorage.setItem('gearlist', JSON.stringify(listings));
@@ -242,6 +314,12 @@
       setTimeout(() => t.style.display = 'none', 2200);
     }
 
+    function snippet(s) {
+      const t = String(s || '').replace(/\s+/g, ' ').trim();
+      if (!t) return '';
+      return t.length > 80 ? t.slice(0, 80) + '…' : t;
+    }
+
     function renderStats() {
       const active = listings.filter(l => !l.sold).length;
       const sold = listings.filter(l => l.sold).length;
@@ -253,56 +331,150 @@
       `;
     }
 
-    function renderList(containerId, items) {
+    function emptyHtml(kind) {
+      if (kind === 'filtered') return '<div class="empty">No listings match these filters.</div>';
+      return `<div class="empty">
+        <div>No listings yet.</div>
+        <button type="button" class="btn empty-cta" data-create>Create your first listing</button>
+      </div>`;
+    }
+
+    function renderList(containerId, items, opts) {
       const el = document.getElementById(containerId);
+      const selectable = !!(opts && opts.selectable);
       if (!items.length) {
-        el.innerHTML = '<div class="empty">No listings yet. Create one to get started.</div>';
+        el.innerHTML = emptyHtml(opts && opts.emptyKind);
+        el.querySelectorAll('[data-create]').forEach(btn => {
+          btn.onclick = () => { resetForm(); showView('create'); };
+        });
         return;
       }
-      el.innerHTML = items.map(l => `
+      el.innerHTML = items.map(l => {
+        const note = snippet(l.notes);
+        return `
         <div class="listing-row">
-          <div style="display:flex;gap:12px;align-items:center">
-            ${l.photos && l.photos[0] ? `<img src="${l.photos[0]}" class="photo-thumb" style="width:48px;height:48px">` : ''}
+          <div class="listing-main">
+            ${selectable ? `<input type="checkbox" class="row-check" data-id="${esc(l.id)}" ${selected.has(l.id) ? 'checked' : ''}>` : ''}
+            ${l.photos && l.photos[0] ? `<img src="${l.photos[0]}" class="thumb-sm" alt="">` : ''}
             <div>
-              <div style="font-weight:500">${l.title}</div>
-              <div style="color:#71717a;font-size:13px;margin-top:2px">$${Number(l.price).toLocaleString()} · ${l.condition}</div>
+              <div style="font-weight:500">${esc(l.title)}</div>
+              <div style="color:#71717a;font-size:13px;margin-top:2px">$${Number(l.price).toLocaleString()} · ${esc(l.condition)}</div>
+              ${note ? `<div class="note-line">${esc(note)}</div>` : ''}
             </div>
           </div>
           <div class="actions">
             <span class="status"><span class="dot ${l.sold ? 'gray' : 'green'}"></span>eBay</span>
             <span class="status"><span class="dot ${l.sold ? 'gray' : 'green'}"></span>Reverb</span>
-            ${!l.sold ? `<button class="edit-btn" data-id="${l.id}">Edit</button><button class="mark" data-id="${l.id}">Mark sold</button>` : '<span style="color:#71717a">Sold</span>'}
+            <button class="edit-btn" data-id="${esc(l.id)}">Edit</button>
+            <button class="dup-btn" data-id="${esc(l.id)}">Duplicate</button>
+            ${l.sold ? '<span style="color:#71717a">Sold</span>' : `<button class="mark" data-id="${esc(l.id)}">Mark sold</button>`}
+            <button class="del-btn" data-id="${esc(l.id)}">Delete</button>
           </div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
 
-      el.querySelectorAll('.mark').forEach(btn => {
-        btn.onclick = () => {
-          const item = listings.find(l => l.id === btn.dataset.id);
-          if (item) { item.sold = true; item.soldAt = new Date().toISOString(); save(); showToast('Marked as sold'); }
+      el.querySelectorAll('.row-check').forEach(box => {
+        box.onchange = () => {
+          if (box.checked) selected.add(box.dataset.id);
+          else selected.delete(box.dataset.id);
+          renderBulk(getFiltered());
         };
+      });
+      el.querySelectorAll('.mark').forEach(btn => {
+        btn.onclick = () => markSold([btn.dataset.id]);
       });
       el.querySelectorAll('.edit-btn').forEach(btn => {
         btn.onclick = () => editListing(btn.dataset.id);
       });
+      el.querySelectorAll('.dup-btn').forEach(btn => {
+        btn.onclick = () => duplicateListing(btn.dataset.id);
+      });
+      el.querySelectorAll('.del-btn').forEach(btn => {
+        btn.onclick = () => deleteListings([btn.dataset.id]);
+      });
+    }
+
+    function getFiltered() {
+      const q = (document.getElementById('search').value || '').toLowerCase();
+      const status = document.getElementById('filter-status').value;
+      const cond = document.getElementById('filter-condition').value;
+      const min = document.getElementById('filter-min').value;
+      const max = document.getElementById('filter-max').value;
+      const photosOnly = document.getElementById('filter-photos').checked;
+      const sort = document.getElementById('filter-sort').value;
+      let items = listings.filter(l => {
+        const hay = (l.title + ' ' + (l.notes || '')).toLowerCase();
+        if (q && !hay.includes(q)) return false;
+        if (status === 'active' && l.sold) return false;
+        if (status === 'sold' && !l.sold) return false;
+        if (cond && l.condition !== cond) return false;
+        if (min !== '' && Number(l.price) < Number(min)) return false;
+        if (max !== '' && Number(l.price) > Number(max)) return false;
+        if (photosOnly && !(l.photos && l.photos.length)) return false;
+        return true;
+      });
+      items = items.slice();
+      if (sort === 'oldest') items.sort((a, b) => (a.created || 0) - (b.created || 0));
+      else if (sort === 'price-desc') items.sort((a, b) => Number(b.price) - Number(a.price));
+      else if (sort === 'price-asc') items.sort((a, b) => Number(a.price) - Number(b.price));
+      else if (sort === 'title') items.sort((a, b) => String(a.title).localeCompare(String(b.title)));
+      else items.sort((a, b) => (b.created || 0) - (a.created || 0));
+      return items;
+    }
+
+    function renderBulk(visible) {
+      const bar = document.getElementById('bulk-bar');
+      if (!selected.size) {
+        bar.style.display = 'none';
+        bar.innerHTML = '';
+        return;
+      }
+      const allOn = visible.length > 0 && visible.every(l => selected.has(l.id));
+      bar.style.display = 'flex';
+      bar.innerHTML = `
+        <label class="check"><input type="checkbox" id="select-visible" ${allOn ? 'checked' : ''}> ${selected.size} selected</label>
+        <button type="button" class="btn btn-sm" id="bulk-sold">Mark sold</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="bulk-delete">Delete</button>
+        <button type="button" class="linkish" id="bulk-clear">Clear</button>
+      `;
+      document.getElementById('select-visible').onchange = e => {
+        if (e.target.checked) visible.forEach(l => selected.add(l.id));
+        else visible.forEach(l => selected.delete(l.id));
+        render();
+      };
+      document.getElementById('bulk-sold').onclick = () => markSold([...selected]);
+      document.getElementById('bulk-delete').onclick = () => deleteListings([...selected]);
+      document.getElementById('bulk-clear').onclick = () => { selected.clear(); render(); };
     }
 
     function render() {
       renderStats();
-      const recent = [...listings].sort((a,b) => b.created - a.created).slice(0, 5);
-      renderList('recent-list', recent);
-      const q = (document.getElementById('search')?.value || '').toLowerCase();
-      const filtered = listings.filter(l => l.title.toLowerCase().includes(q));
-      renderList('all-list', filtered);
+      const recent = listings.slice().sort((a, b) => (b.created || 0) - (a.created || 0)).slice(0, 5);
+      renderList('recent-list', recent, { emptyKind: 'none' });
+      const filtered = getFiltered();
+      const filtering = listings.length > 0 && filtered.length !== listings.length;
+      renderList('all-list', filtered, {
+        selectable: true,
+        emptyKind: listings.length ? 'filtered' : 'none'
+      });
+      if (!filtering && !filtered.length) {
+        /* empty state already set */
+      }
+      renderBulk(filtered);
     }
 
     function showView(view) {
-      ['dashboard','create','listings','settings'].forEach(v => {
+      ['dashboard', 'create', 'listings', 'settings'].forEach(v => {
         document.getElementById('view-' + v).style.display = v === view ? 'block' : 'none';
       });
       document.querySelectorAll('.nav a').forEach(a => a.classList.remove('active'));
       document.getElementById('nav-' + view)?.classList.add('active');
-      const titles = { dashboard: ['Dashboard', 'eBay + Reverb listings'], create: ['Create Listing', 'Add a new item'], listings: ['Listings', 'All your items'], settings: ['Settings', 'API credentials'] };
+      const titles = {
+        dashboard: ['Dashboard', 'eBay + Reverb listings'],
+        create: ['Create Listing', 'Add a new item'],
+        listings: ['Listings', 'All your items'],
+        settings: ['Settings', 'API credentials']
+      };
       document.getElementById('page-title').textContent = titles[view][0];
       document.getElementById('page-subtitle').textContent = titles[view][1];
     }
@@ -324,8 +496,9 @@
       document.getElementById('title').value = l.title;
       document.getElementById('price').value = l.price;
       document.getElementById('description').value = l.description || '';
+      document.getElementById('notes').value = l.notes || '';
       document.getElementById('condition').value = l.condition;
-      currentPhotos = l.photos ? [...l.photos] : [];
+      currentPhotos = l.photos ? l.photos.slice() : [];
       renderPhotos();
       document.getElementById('form-title').textContent = 'Edit Listing';
       document.getElementById('submit-btn').textContent = 'Update Listing';
@@ -333,16 +506,87 @@
       showView('create');
     }
 
+    function duplicateListing(id) {
+      const l = listings.find(x => x.id === id);
+      if (!l) return;
+      listings.unshift({
+        id: Date.now().toString(),
+        title: l.title + ' (copy)',
+        price: l.price,
+        description: l.description || '',
+        notes: l.notes || '',
+        condition: l.condition,
+        photos: l.photos ? l.photos.slice() : [],
+        sold: false,
+        created: Date.now()
+      });
+      save();
+      showToast('Listing duplicated');
+    }
+
+    function markSold(ids) {
+      let n = 0;
+      listings.forEach(l => {
+        if (ids.includes(l.id) && !l.sold) {
+          l.sold = true;
+          l.soldAt = new Date().toISOString();
+          n++;
+        }
+      });
+      if (!n) { showToast('Already sold'); return; }
+      ids.forEach(id => selected.delete(id));
+      save();
+      showToast(n === 1 ? 'Marked as sold' : n + ' marked as sold');
+    }
+
+    function deleteListings(ids) {
+      const targets = listings.filter(l => ids.includes(l.id));
+      if (!targets.length) return;
+      const label = targets.length === 1
+        ? 'Delete “' + targets[0].title + '”? This cannot be undone.'
+        : 'Delete ' + targets.length + ' listings? This cannot be undone.';
+      if (!confirm(label)) return;
+      listings = listings.filter(l => !ids.includes(l.id));
+      ids.forEach(id => selected.delete(id));
+      save();
+      showToast(targets.length === 1 ? 'Listing deleted' : targets.length + ' listings deleted');
+    }
+
     function renderPhotos() {
       const el = document.getElementById('photos');
+      const last = currentPhotos.length - 1;
       el.innerHTML = currentPhotos.map((src, i) => `
         <div class="photo-wrap">
-          <img src="${src}" class="photo-thumb">
+          <img src="${src}" class="photo-thumb" alt="">
+          ${i === 0 ? '<span class="main-badge">Main</span>' : `<button type="button" class="photo-main" data-i="${i}">Main</button>`}
           <button type="button" class="photo-remove" data-i="${i}">×</button>
+          <div class="photo-tools">
+            <button type="button" class="photo-move" data-i="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>‹</button>
+            <button type="button" class="photo-move" data-i="${i}" data-dir="1" ${i === last ? 'disabled' : ''}>›</button>
+          </div>
         </div>
       `).join('');
       el.querySelectorAll('.photo-remove').forEach(btn => {
-        btn.onclick = () => { currentPhotos.splice(btn.dataset.i, 1); renderPhotos(); };
+        btn.onclick = () => { currentPhotos.splice(Number(btn.dataset.i), 1); renderPhotos(); };
+      });
+      el.querySelectorAll('.photo-main').forEach(btn => {
+        btn.onclick = () => {
+          const i = Number(btn.dataset.i);
+          const [photo] = currentPhotos.splice(i, 1);
+          currentPhotos.unshift(photo);
+          renderPhotos();
+        };
+      });
+      el.querySelectorAll('.photo-move').forEach(btn => {
+        btn.onclick = () => {
+          const i = Number(btn.dataset.i);
+          const j = i + Number(btn.dataset.dir);
+          if (j < 0 || j >= currentPhotos.length) return;
+          const tmp = currentPhotos[i];
+          currentPhotos[i] = currentPhotos[j];
+          currentPhotos[j] = tmp;
+          renderPhotos();
+        };
       });
     }
 
@@ -363,14 +607,11 @@
       const title = document.getElementById('title').value.trim();
       const cond = document.getElementById('condition').value;
       if (!title) { showToast('Add a title first'); return; }
-      const desc = `${title} in ${cond.toLowerCase()} condition. 
-
-Fully tested and working as expected. Clean and well-maintained example of this piece. Includes original accessories where noted. 
-
-Ideal for players and collectors looking for reliable gear. Ships securely from a smoke-free environment. 
-
-Feel free to message with any questions or for additional photos.`;
-      document.getElementById('description').value = desc;
+      document.getElementById('description').value =
+        title + ' in ' + cond.toLowerCase() + ' condition.\n\n' +
+        'Fully tested and working as expected. Clean and well-maintained example of this piece. Includes original accessories where noted.\n\n' +
+        'Ideal for players and collectors looking for reliable gear. Ships securely from a smoke-free environment.\n\n' +
+        'Feel free to message with any questions or for additional photos.';
       showToast('Description generated');
     }
 
@@ -381,11 +622,41 @@ Feel free to message with any questions or for additional photos.`;
       if (title.includes('strat') || title.includes('fender')) suggestions = [1899, 2199, 2499];
       else if (title.includes('les paul') || title.includes('gibson')) suggestions = [2499, 2899, 3299];
       else if (title.includes('amp') || title.includes('mcintosh') || title.includes('marshall')) suggestions = [price * 0.85, price, price * 1.15].map(Math.round);
-      else suggestions = [Math.round(price * 0.9), price, Math.round(price * 1.1)];
+      else suggestions = [Math.round(price * 0.9) || 0, price, Math.round(price * 1.1) || 0];
       document.getElementById('price-suggest').innerHTML = 'Suggested: ' + suggestions.map(p => `<span data-p="${p}">$${p.toLocaleString()}</span>`).join(' · ');
       document.querySelectorAll('#price-suggest span').forEach(s => {
         s.onclick = () => { document.getElementById('price').value = s.dataset.p; };
       });
+    }
+
+    function csvCell(v) {
+      return '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    }
+
+    function exportCsv() {
+      const header = ['title', 'price', 'condition', 'description', 'notes', 'sold', 'photo_count', 'created'];
+      const lines = [header.join(',')];
+      listings.forEach(l => {
+        lines.push([
+          l.title,
+          l.price,
+          l.condition,
+          l.description || '',
+          l.notes || '',
+          l.sold ? 'yes' : 'no',
+          (l.photos || []).length,
+          l.created ? new Date(l.created).toISOString() : ''
+        ].map(csvCell).join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'gearlister-listings.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+      showToast(listings.length ? 'CSV downloaded' : 'Exported an empty CSV');
     }
 
     document.getElementById('nav-dashboard').onclick = e => { e.preventDefault(); showView('dashboard'); };
@@ -394,6 +665,7 @@ Feel free to message with any questions or for additional photos.`;
     document.getElementById('nav-settings').onclick = e => { e.preventDefault(); showView('settings'); };
     document.getElementById('new-btn').onclick = () => { resetForm(); showView('create'); };
     document.getElementById('cancel-btn').onclick = () => { resetForm(); showView('dashboard'); };
+    document.getElementById('export-btn').onclick = exportCsv;
 
     document.getElementById('listing-form').onsubmit = e => {
       e.preventDefault();
@@ -402,16 +674,16 @@ Feel free to message with any questions or for additional photos.`;
         title: document.getElementById('title').value,
         price: document.getElementById('price').value,
         description: document.getElementById('description').value,
+        notes: document.getElementById('notes').value,
         condition: document.getElementById('condition').value,
-        photos: currentPhotos,
-        sold: false
+        photos: currentPhotos.slice()
       };
       if (id) {
         const idx = listings.findIndex(l => l.id === id);
-        if (idx > -1) listings[idx] = { ...listings[idx], ...data };
+        if (idx > -1) listings[idx] = Object.assign({}, listings[idx], data);
         showToast('Listing updated');
       } else {
-        listings.unshift({ id: Date.now().toString(), ...data, created: Date.now() });
+        listings.unshift(Object.assign({ id: Date.now().toString(), sold: false, created: Date.now() }, data));
         showToast('Listing saved');
       }
       save();
@@ -419,7 +691,14 @@ Feel free to message with any questions or for additional photos.`;
       showView('dashboard');
     };
 
-    document.getElementById('search').oninput = render;
+    ['search', 'filter-min', 'filter-max'].forEach(id => {
+      document.getElementById(id).oninput = render;
+    });
+    ['filter-status', 'filter-condition', 'filter-sort'].forEach(id => {
+      document.getElementById(id).onchange = render;
+    });
+    document.getElementById('filter-photos').onchange = render;
+
     document.getElementById('ai-desc').onclick = generateDescription;
     document.getElementById('title').oninput = suggestPrice;
     document.getElementById('price').oninput = suggestPrice;
@@ -427,7 +706,7 @@ Feel free to message with any questions or for additional photos.`;
     const drop = document.getElementById('dropzone');
     const fileIn = document.getElementById('file-input');
     drop.onclick = () => fileIn.click();
-    fileIn.onchange = e => addFiles(e.target.files);
+    fileIn.onchange = e => { addFiles(e.target.files); fileIn.value = ''; };
     drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
     drop.ondragleave = () => drop.classList.remove('drag');
     drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); addFiles(e.dataTransfer.files); };
