@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GearList</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0d12;
+      color: #f4f4f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .app { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 240px;
+      background: rgba(0,0,0,0.3);
+      border-right: 1px solid rgba(255,255,255,0.06);
+      padding: 24px 16px;
+      flex-shrink: 0;
+    }
+    .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 32px; font-weight: 600; }
+    .logo-icon {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: linear-gradient(135deg, #f59e0b, #f97316);
+      color: #000; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 14px;
+    }
+    .nav a {
+      display: block; padding: 10px 12px; border-radius: 8px; color: #a1a1aa;
+      text-decoration: none; margin-bottom: 4px; font-size: 14px;
+    }
+    .nav a.active, .nav a:hover { background: rgba(255,255,255,0.06); color: #fff; }
+    .main { flex: 1; padding: 32px; overflow-y: auto; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; }
+    h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
+    .subtitle { color: #71717a; font-size: 14px; margin-top: 4px; }
+    .btn {
+      background: linear-gradient(90deg, #f59e0b, #f97316);
+      color: #000; border: none; padding: 10px 20px; border-radius: 8px;
+      font-weight: 500; font-size: 14px; cursor: pointer;
+      box-shadow: 0 4px 20px rgba(245,158,11,0.25);
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn-secondary { background: transparent; color: #a1a1aa; border: 1px solid rgba(255,255,255,0.1); box-shadow: none; }
+    .btn-sm { padding: 6px 12px; font-size: 13px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 32px; }
+    .stat-card {
+      background: linear-gradient(135deg, rgba(24,24,27,0.8), rgba(24,24,27,0.4));
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 16px; padding: 20px;
+    }
+    .stat-label { font-size: 12px; color: #71717a; text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-value { font-size: 32px; font-weight: 600; margin-top: 8px; letter-spacing: -0.02em; }
+    .card {
+      background: linear-gradient(135deg, rgba(24,24,27,0.6), rgba(24,24,27,0.3));
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 16px; padding: 24px; margin-bottom: 24px;
+    }
+    .card h2 { font-size: 16px; font-weight: 500; margin-bottom: 20px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    label { display: block; font-size: 13px; color: #a1a1aa; margin-bottom: 6px; }
+    input, select, textarea {
+      width: 100%; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px; padding: 10px 14px; color: #fff; font-size: 14px;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: rgba(245,158,11,0.5); }
+    .full { grid-column: 1 / -1; }
+    .dropzone {
+      border: 1px dashed rgba(255,255,255,0.15); border-radius: 8px;
+      padding: 20px; text-align: center; color: #71717a; font-size: 13px; cursor: pointer;
+    }
+    .dropzone.drag { border-color: #f59e0b; background: rgba(245,158,11,0.05); }
+    .photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .photo-thumb { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(255,255,255,0.1); }
+    .photo-remove { position: absolute; top: -6px; right: -6px; background: #ef4444; color: #fff; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; cursor: pointer; }
+    .photo-wrap { position: relative; }
+    .listing-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .listing-row:last-child { border-bottom: none; }
+    .status { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; }
+    .green { background: #34d399; }
+    .amber { background: #f59e0b; }
+    .gray { background: #71717a; }
+    .actions { display: flex; gap: 16px; align-items: center; font-size: 13px; color: #a1a1aa; }
+    .mark, .edit-btn { background: none; border: none; color: #a1a1aa; cursor: pointer; font-size: 13px; }
+    .mark:hover, .edit-btn:hover { color: #fff; }
+    .empty { color: #71717a; text-align: center; padding: 32px; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #18181b; border: 1px solid rgba(255,255,255,0.1);
+      padding: 12px 16px; border-radius: 8px; font-size: 14px; display: none; z-index: 100;
+    }
+    .ai-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+    .price-suggest { font-size: 13px; color: #a1a1aa; margin-top: 6px; }
+    .price-suggest span { color: #f59e0b; cursor: pointer; }
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .form-grid { grid-template-columns: 1fr; }
+      .main { padding: 20px; }
+      .header { flex-direction: column; gap: 16px; }
+      .listing-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+      .actions { width: 100%; justify-content: space-between; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="logo">
+        <div class="logo-icon">G</div>
+        <span>GearList</span>
+      </div>
+      <nav class="nav">
+        <a href="#" class="active" id="nav-dashboard">Dashboard</a>
+        <a href="#" id="nav-listings">Listings</a>
+        <a href="#" id="nav-create">Create</a>
+        <a href="#" id="nav-settings">Settings</a>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <div class="header">
+        <div>
+          <h1 id="page-title">Dashboard</h1>
+          <div class="subtitle" id="page-subtitle">eBay + Reverb listings</div>
+        </div>
+        <button class="btn" id="new-btn">New Listing</button>
+      </div>
+
+      <div id="view-dashboard">
+        <div class="stats" id="stats"></div>
+        <div class="card">
+          <h2>Recent Listings</h2>
+          <div id="recent-list"></div>
+        </div>
+      </div>
+
+      <div id="view-create" style="display:none">
+        <div class="card">
+          <h2 id="form-title">Create Listing</h2>
+          <form id="listing-form">
+            <input type="hidden" id="edit-id">
+            <div class="form-grid">
+              <div>
+                <label>Title</label>
+                <input type="text" id="title" placeholder="Fender Stratocaster 1962 Reissue" required>
+              </div>
+              <div>
+                <label>Price</label>
+                <input type="number" id="price" placeholder="2499" required>
+                <div class="price-suggest" id="price-suggest"></div>
+              </div>
+              <div class="full">
+                <label>Description</label>
+                <textarea id="description" rows="5" placeholder="Excellent condition with original case..."></textarea>
+                <div class="ai-row">
+                  <button type="button" class="btn btn-sm btn-secondary" id="ai-desc">Generate description</button>
+                  <span style="font-size:12px;color:#71717a">Uses title + condition</span>
+                </div>
+              </div>
+              <div>
+                <label>Condition</label>
+                <select id="condition">
+                  <option>Excellent</option>
+                  <option>Very Good</option>
+                  <option>Good</option>
+                  <option>Fair</option>
+                  <option>Poor</option>
+                </select>
+              </div>
+              <div>
+                <label>Photos</label>
+                <div class="dropzone" id="dropzone">Drop photos or click to upload</div>
+                <input type="file" id="file-input" accept="image/*" multiple style="display:none">
+                <div class="photos" id="photos"></div>
+              </div>
+            </div>
+            <div style="margin-top:20px; display:flex; gap:12px">
+              <button type="submit" class="btn" id="submit-btn">Save Listing</button>
+              <button type="button" class="btn btn-secondary" id="cancel-btn">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div id="view-listings" style="display:none">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h2 style="margin:0">All Listings</h2>
+            <input type="text" id="search" placeholder="Search" style="width:180px">
+          </div>
+          <div id="all-list"></div>
+        </div>
+      </div>
+
+      <div id="view-settings" style="display:none">
+        <div class="card">
+          <h2>API Credentials</h2>
+          <p style="color:#a1a1aa;margin-bottom:16px;font-size:14px">Add your tokens when ready. Nothing is sent anywhere yet.</p>
+          <div class="form-grid">
+            <div class="full">
+              <label>Reverb Personal Token</label>
+              <input type="password" id="reverb-token" placeholder="Paste token here">
+            </div>
+            <div class="full">
+              <label>eBay Client ID</label>
+              <input type="text" id="ebay-client" placeholder="App ID">
+            </div>
+            <div class="full">
+              <label>eBay Client Secret</label>
+              <input type="password" id="ebay-secret" placeholder="Cert ID">
+            </div>
+          </div>
+          <div style="margin-top:16px">
+            <button class="btn" id="save-creds">Save Credentials</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let listings = JSON.parse(localStorage.getItem('gearlist') || '[]');
+    let currentPhotos = [];
+
+    function save() {
+      localStorage.setItem('gearlist', JSON.stringify(listings));
+      render();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => t.style.display = 'none', 2200);
+    }
+
+    function renderStats() {
+      const active = listings.filter(l => !l.sold).length;
+      const sold = listings.filter(l => l.sold).length;
+      document.getElementById('stats').innerHTML = `
+        <div class="stat-card"><div class="stat-label">Active</div><div class="stat-value">${active}</div></div>
+        <div class="stat-card"><div class="stat-label">eBay</div><div class="stat-value">${active}</div></div>
+        <div class="stat-card"><div class="stat-label">Reverb</div><div class="stat-value">${active}</div></div>
+        <div class="stat-card"><div class="stat-label">Sold</div><div class="stat-value" style="color:#34d399">${sold}</div></div>
+      `;
+    }
+
+    function renderList(containerId, items) {
+      const el = document.getElementById(containerId);
+      if (!items.length) {
+        el.innerHTML = '<div class="empty">No listings yet. Create one to get started.</div>';
+        return;
+      }
+      el.innerHTML = items.map(l => `
+        <div class="listing-row">
+          <div style="display:flex;gap:12px;align-items:center">
+            ${l.photos && l.photos[0] ? `<img src="${l.photos[0]}" class="photo-thumb" style="width:48px;height:48px">` : ''}
+            <div>
+              <div style="font-weight:500">${l.title}</div>
+              <div style="color:#71717a;font-size:13px;margin-top:2px">$${Number(l.price).toLocaleString()} · ${l.condition}</div>
+            </div>
+          </div>
+          <div class="actions">
+            <span class="status"><span class="dot ${l.sold ? 'gray' : 'green'}"></span>eBay</span>
+            <span class="status"><span class="dot ${l.sold ? 'gray' : 'green'}"></span>Reverb</span>
+            ${!l.sold ? `<button class="edit-btn" data-id="${l.id}">Edit</button><button class="mark" data-id="${l.id}">Mark sold</button>` : '<span style="color:#71717a">Sold</span>'}
+          </div>
+        </div>
+      `).join('');
+
+      el.querySelectorAll('.mark').forEach(btn => {
+        btn.onclick = () => {
+          const item = listings.find(l => l.id === btn.dataset.id);
+          if (item) { item.sold = true; item.soldAt = new Date().toISOString(); save(); showToast('Marked as sold'); }
+        };
+      });
+      el.querySelectorAll('.edit-btn').forEach(btn => {
+        btn.onclick = () => editListing(btn.dataset.id);
+      });
+    }
+
+    function render() {
+      renderStats();
+      const recent = [...listings].sort((a,b) => b.created - a.created).slice(0, 5);
+      renderList('recent-list', recent);
+      const q = (document.getElementById('search')?.value || '').toLowerCase();
+      const filtered = listings.filter(l => l.title.toLowerCase().includes(q));
+      renderList('all-list', filtered);
+    }
+
+    function showView(view) {
+      ['dashboard','create','listings','settings'].forEach(v => {
+        document.getElementById('view-' + v).style.display = v === view ? 'block' : 'none';
+      });
+      document.querySelectorAll('.nav a').forEach(a => a.classList.remove('active'));
+      document.getElementById('nav-' + view)?.classList.add('active');
+      const titles = { dashboard: ['Dashboard', 'eBay + Reverb listings'], create: ['Create Listing', 'Add a new item'], listings: ['Listings', 'All your items'], settings: ['Settings', 'API credentials'] };
+      document.getElementById('page-title').textContent = titles[view][0];
+      document.getElementById('page-subtitle').textContent = titles[view][1];
+    }
+
+    function resetForm() {
+      document.getElementById('listing-form').reset();
+      document.getElementById('edit-id').value = '';
+      currentPhotos = [];
+      renderPhotos();
+      document.getElementById('form-title').textContent = 'Create Listing';
+      document.getElementById('submit-btn').textContent = 'Save Listing';
+      document.getElementById('price-suggest').innerHTML = '';
+    }
+
+    function editListing(id) {
+      const l = listings.find(x => x.id === id);
+      if (!l) return;
+      document.getElementById('edit-id').value = id;
+      document.getElementById('title').value = l.title;
+      document.getElementById('price').value = l.price;
+      document.getElementById('description').value = l.description || '';
+      document.getElementById('condition').value = l.condition;
+      currentPhotos = l.photos ? [...l.photos] : [];
+      renderPhotos();
+      document.getElementById('form-title').textContent = 'Edit Listing';
+      document.getElementById('submit-btn').textContent = 'Update Listing';
+      suggestPrice();
+      showView('create');
+    }
+
+    function renderPhotos() {
+      const el = document.getElementById('photos');
+      el.innerHTML = currentPhotos.map((src, i) => `
+        <div class="photo-wrap">
+          <img src="${src}" class="photo-thumb">
+          <button type="button" class="photo-remove" data-i="${i}">×</button>
+        </div>
+      `).join('');
+      el.querySelectorAll('.photo-remove').forEach(btn => {
+        btn.onclick = () => { currentPhotos.splice(btn.dataset.i, 1); renderPhotos(); };
+      });
+    }
+
+    function addFiles(files) {
+      Array.from(files).forEach(file => {
+        if (!file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+          currentPhotos.push(e.target.result);
+          if (currentPhotos.length > 8) currentPhotos = currentPhotos.slice(0, 8);
+          renderPhotos();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function generateDescription() {
+      const title = document.getElementById('title').value.trim();
+      const cond = document.getElementById('condition').value;
+      if (!title) { showToast('Add a title first'); return; }
+      const desc = `${title} in ${cond.toLowerCase()} condition. 
+
+Fully tested and working as expected. Clean and well-maintained example of this piece. Includes original accessories where noted. 
+
+Ideal for players and collectors looking for reliable gear. Ships securely from a smoke-free environment. 
+
+Feel free to message with any questions or for additional photos.`;
+      document.getElementById('description').value = desc;
+      showToast('Description generated');
+    }
+
+    function suggestPrice() {
+      const title = document.getElementById('title').value.toLowerCase();
+      const price = Number(document.getElementById('price').value) || 0;
+      let suggestions = [];
+      if (title.includes('strat') || title.includes('fender')) suggestions = [1899, 2199, 2499];
+      else if (title.includes('les paul') || title.includes('gibson')) suggestions = [2499, 2899, 3299];
+      else if (title.includes('amp') || title.includes('mcintosh') || title.includes('marshall')) suggestions = [price * 0.85, price, price * 1.15].map(Math.round);
+      else suggestions = [Math.round(price * 0.9), price, Math.round(price * 1.1)];
+      document.getElementById('price-suggest').innerHTML = 'Suggested: ' + suggestions.map(p => `<span data-p="${p}">$${p.toLocaleString()}</span>`).join(' · ');
+      document.querySelectorAll('#price-suggest span').forEach(s => {
+        s.onclick = () => { document.getElementById('price').value = s.dataset.p; };
+      });
+    }
+
+    document.getElementById('nav-dashboard').onclick = e => { e.preventDefault(); showView('dashboard'); };
+    document.getElementById('nav-listings').onclick = e => { e.preventDefault(); showView('listings'); };
+    document.getElementById('nav-create').onclick = e => { e.preventDefault(); resetForm(); showView('create'); };
+    document.getElementById('nav-settings').onclick = e => { e.preventDefault(); showView('settings'); };
+    document.getElementById('new-btn').onclick = () => { resetForm(); showView('create'); };
+    document.getElementById('cancel-btn').onclick = () => { resetForm(); showView('dashboard'); };
+
+    document.getElementById('listing-form').onsubmit = e => {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value;
+      const data = {
+        title: document.getElementById('title').value,
+        price: document.getElementById('price').value,
+        description: document.getElementById('description').value,
+        condition: document.getElementById('condition').value,
+        photos: currentPhotos,
+        sold: false
+      };
+      if (id) {
+        const idx = listings.findIndex(l => l.id === id);
+        if (idx > -1) listings[idx] = { ...listings[idx], ...data };
+        showToast('Listing updated');
+      } else {
+        listings.unshift({ id: Date.now().toString(), ...data, created: Date.now() });
+        showToast('Listing saved');
+      }
+      save();
+      resetForm();
+      showView('dashboard');
+    };
+
+    document.getElementById('search').oninput = render;
+    document.getElementById('ai-desc').onclick = generateDescription;
+    document.getElementById('title').oninput = suggestPrice;
+    document.getElementById('price').oninput = suggestPrice;
+
+    const drop = document.getElementById('dropzone');
+    const fileIn = document.getElementById('file-input');
+    drop.onclick = () => fileIn.click();
+    fileIn.onchange = e => addFiles(e.target.files);
+    drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+    drop.ondragleave = () => drop.classList.remove('drag');
+    drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); addFiles(e.dataTransfer.files); };
+
+    document.getElementById('save-creds').onclick = () => {
+      localStorage.setItem('reverb-token', document.getElementById('reverb-token').value);
+      localStorage.setItem('ebay-client', document.getElementById('ebay-client').value);
+      localStorage.setItem('ebay-secret', document.getElementById('ebay-secret').value);
+      showToast('Credentials saved locally');
+    };
+
+    document.getElementById('reverb-token').value = localStorage.getItem('reverb-token') || '';
+    document.getElementById('ebay-client').value = localStorage.getItem('ebay-client') || '';
+    document.getElementById('ebay-secret').value = localStorage.getItem('ebay-secret') || '';
+
+    render();
+    showView('dashboard');
+  </script>
+</body>
+</html>
