@@ -150,7 +150,6 @@
       <nav class="nav">
         <a href="#" class="active" id="nav-dashboard">Dashboard</a>
         <a href="#" id="nav-listings">Listings</a>
-        <a href="#" id="nav-create">Create</a>
         <a href="#" id="nav-settings">Settings</a>
       </nav>
     </aside>
@@ -661,7 +660,6 @@
 
     document.getElementById('nav-dashboard').onclick = e => { e.preventDefault(); showView('dashboard'); };
     document.getElementById('nav-listings').onclick = e => { e.preventDefault(); showView('listings'); };
-    document.getElementById('nav-create').onclick = e => { e.preventDefault(); resetForm(); showView('create'); };
     document.getElementById('nav-settings').onclick = e => { e.preventDefault(); showView('settings'); };
     document.getElementById('new-btn').onclick = () => { resetForm(); showView('create'); };
     document.getElementById('cancel-btn').onclick = () => { resetForm(); showView('dashboard'); };
