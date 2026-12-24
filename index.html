@@ -121,7 +121,7 @@
     .listing-main { display: flex; gap: 12px; align-items: center; min-width: 0; }
 
     .listing-main { cursor: pointer; border-radius: 8px; }
-    .listing-main:hover .listing-title { color: #fbbf24; }
+    .sold-flag { color: #f59e0b; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; line-height: 1.2; margin-bottom: 2px; }
     .modal { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 24px; }
     #sold-dialog { z-index: 90; }
     .modal[hidden] { display: none; }
@@ -427,7 +427,7 @@
     <div class="modal-backdrop" data-sold-close></div>
     <div class="modal-panel sold-panel" role="dialog" aria-modal="true" aria-labelledby="sold-heading">
       <button type="button" class="modal-x" data-sold-close aria-label="Close">×</button>
-      <div class="detail-kicker">Mark as sold</div>
+      <div class="detail-kicker">Mark Sold</div>
       <h2 id="sold-heading" style="font-size:22px;font-weight:600;margin:8px 28px 6px 0">Where did it sell?</h2>
       <p id="sold-which" class="muted" style="margin-bottom:18px"></p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -570,6 +570,7 @@
             ${selectable ? `<input type="checkbox" class="row-check" data-id="${esc(l.id)}" ${selected.has(l.id) ? 'checked' : ''}>` : ''}
             ${l.photos && l.photos[0] ? `<img src="${l.photos[0]}" class="thumb-sm" alt="">` : ''}
             <div>
+              ${isSold(l) ? '<div class="sold-flag">SOLD</div>' : ''}
               <div class="listing-title" style="font-weight:500">${esc(l.title)}</div>
               <div style="color:#71717a;font-size:13px;margin-top:2px">$${Number(l.price).toLocaleString()} · ${esc(l.condition)}${profitBit}</div>
               ${note ? `<div class="note-line">${esc(note)}</div>` : ''}
@@ -581,7 +582,7 @@
             <button class="edit-btn" data-id="${esc(l.id)}">Edit</button>
             <button class="copy-btn" data-id="${esc(l.id)}">Copy</button>
             <button class="dup-btn" data-id="${esc(l.id)}">Duplicate</button>
-            ${soldText ? `<span style="color:#71717a">${soldText}</span>` : `<button class="mark" data-id="${esc(l.id)}">Mark as sold</button>`}
+            ${soldText ? `<span style="color:#71717a">${soldText}</span>` : `<button class="mark" data-id="${esc(l.id)}">Mark Sold</button>`}
             <button class="del-btn" data-id="${esc(l.id)}">Delete</button>
           </div>
         </div>`;
@@ -670,7 +671,7 @@
       bar.style.display = 'flex';
       bar.innerHTML = `
         <label class="check"><input type="checkbox" id="select-visible" ${allOn ? 'checked' : ''}> ${selected.size} selected</label>
-        <button type="button" class="btn btn-sm" id="bulk-sold">Mark as sold</button>
+        <button type="button" class="btn btn-sm" id="bulk-sold">Mark Sold</button>
         <button type="button" class="btn btn-sm btn-secondary" id="bulk-delete">Delete</button>
         <button type="button" class="linkish" id="bulk-clear">Clear</button>
       `;
@@ -736,7 +737,7 @@
         <div class="detail-hero">
           <div>${photoBlock}</div>
           <div>
-            <div class="detail-kicker">${esc(statusLine(l))}</div>
+            ${isSold(l) ? '<div class="sold-flag">SOLD</div>' : `<div class="detail-kicker">${esc(statusLine(l))}</div>`}
             <div class="detail-title" id="detail-title">${esc(l.title)}</div>
             <div class="detail-price">${money(l.price)}</div>
             ${profit == null ? '' : `<div class="muted" style="margin-top:6px">Paid ${money(l.cost)} · Profit <span style="color:${profit >= 0 ? '#34d399' : '#f87171'}">${money(profit)}</span></div>`}
@@ -766,7 +767,7 @@
           <button type="button" class="btn btn-sm" id="detail-copy">Copy listing</button>
           <button type="button" class="btn btn-sm btn-secondary" id="detail-edit">Edit</button>
           <button type="button" class="btn btn-sm btn-secondary" id="detail-dup">Duplicate</button>
-          ${isSold(l) ? '' : '<button type="button" class="btn btn-sm btn-secondary" id="detail-sold">Mark as sold</button>'}
+          ${isSold(l) ? '' : '<button type="button" class="btn btn-sm btn-secondary" id="detail-sold">Mark Sold</button>'}
           ${p.ebay === 'sold' ? '<button type="button" class="btn btn-sm btn-secondary" id="detail-ebay">eBay is live again</button>' : ''}
           ${p.reverb === 'sold' ? '<button type="button" class="btn btn-sm btn-secondary" id="detail-reverb">Reverb is live again</button>' : ''}
           <button type="button" class="btn btn-sm btn-secondary del-btn" id="detail-del" style="border-color:rgba(248,113,113,0.35)">Delete</button>
