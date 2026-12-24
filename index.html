@@ -17,6 +17,7 @@
       line-height: 1.5;
     }
     .app { display: flex; min-height: 100vh; }
+    .app[hidden] { display: none !important; }
     .sidebar {
       width: 260px;
       background: rgba(0,0,0,0.3);
@@ -33,6 +34,7 @@
     .nav a.active, .nav a:hover { background: rgba(255,255,255,0.06); color: #fff; }
     .main { flex: 1; padding: 32px; padding-top: 142px; overflow-y: auto; position: relative; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
     #new-btn { position: absolute; top: 32px; right: 32px; }
     h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
     .subtitle { color: #71717a; font-size: 14px; margin-top: 4px; }
@@ -149,6 +151,16 @@
     .detail-notes { background: rgba(245,158,11,0.06); border: 1px solid rgba(245,158,11,0.18); border-radius: 10px; padding: 12px 14px; white-space: pre-wrap; color: #e4e4e7; font-size: 14px; }
     .detail-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 24px; }
     .muted { color: #71717a; font-size: 13px; }
+    .login {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 24px; background: #0b0d12;
+    }
+    .login[hidden] { display: none !important; }
+    .login-card { width: min(400px, 100%); }
+    .login-card img { height: 92px; display: block; margin: 0 auto 8px; }
+    .login-card p { text-align: center; color: #a1a1aa; margin-bottom: 18px; }
+    .login-error { color: #f87171; font-size: 13px; min-height: 18px; margin-top: 10px; text-align: center; }
+    .remember { margin: 4px 0 16px; }
 
     .row-check { width: 16px; height: 16px; accent-color: #f59e0b; flex-shrink: 0; }
     .thumb-sm { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; }
@@ -186,7 +198,18 @@
   </style>
 </head>
 <body>
-  <div class="app">
+  <div id="login" class="login">
+    <form class="login-card" id="login-form">
+      <img src="logo.jpg" alt="GearListerPro">
+      <p>Sign in to continue</p>
+      <label for="login-password">Password</label>
+      <input type="password" id="login-password" autocomplete="current-password" required>
+      <label class="check remember"><input type="checkbox" id="login-remember" checked> Keep me signed in on this device</label>
+      <button class="btn" type="submit" style="width:100%">Sign in</button>
+      <div class="login-error" id="login-error"></div>
+    </form>
+  </div>
+  <div class="app" id="app" hidden>
     <aside class="sidebar">
       <div class="logo">
         <img src="logo.jpg" alt="GearListerPro">
@@ -204,7 +227,10 @@
           <h1 id="page-title">Dashboard</h1>
           <div class="subtitle" id="page-subtitle">eBay + Reverb listings</div>
         </div>
-        <button class="btn" id="new-btn">New Listing</button>
+        <div class="header-actions">
+          <button class="btn btn-secondary" id="logout-btn" type="button">Sign out</button>
+          <button class="btn" id="new-btn">New Listing</button>
+        </div>
       </div>
 
       <div id="view-dashboard">
@@ -861,8 +887,102 @@
       if (e.key === 'Escape' && openId) closeDetail();
     });
 
+    const PASS_HASH = '0eb348646b7a0a36073c8aebd20c4092082c523faa12d8c402a4b22197d75d95';
+    const AUTH_KEY = 'gearlist-auth';
+
+    function isAuthed() {
+      return localStorage.getItem(AUTH_KEY) === '1' || sessionStorage.getItem(AUTH_KEY) === '1';
+    }
+
+    function sha256(ascii) {
+      function rightRotate(value, amount) {
+        return (value >>> amount) | (value << (32 - amount));
+      }
+      const maxWord = Math.pow(2, 32);
+      let result = '';
+      const words = [];
+      const asciiBitLength = ascii.length * 8;
+      const hash = [];
+      const k = [];
+      const isComposite = {};
+      for (let candidate = 2, primeCounter = 0; primeCounter < 64; candidate++) {
+        if (!isComposite[candidate]) {
+          for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+          hash[primeCounter] = (Math.pow(candidate, 0.5) * maxWord) | 0;
+          k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
+        }
+      }
+      ascii += '\x80';
+      while (ascii.length % 64 - 56) ascii += '\x00';
+      for (let i = 0; i < ascii.length; i++) {
+        words[i >> 2] |= ascii.charCodeAt(i) << ((3 - i) % 4) * 8;
+      }
+      words[words.length] = ((asciiBitLength / maxWord) | 0);
+      words[words.length] = asciiBitLength;
+      for (let j = 0; j < words.length;) {
+        const w = words.slice(j, j += 16);
+        const oldHash = hash.slice(0);
+        for (let i = 0; i < 64; i++) {
+          const w15 = w[i - 15], w2 = w[i - 2];
+          const a = hash[0], e = hash[4];
+          const temp1 = hash[7]
+            + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+            + ((e & hash[5]) ^ ((~e) & hash[6]))
+            + k[i]
+            + (w[i] = (i < 16) ? w[i] : (
+              w[i - 16]
+              + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+              + w[i - 7]
+              + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+            ) | 0);
+          const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+            + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+          hash.unshift((temp1 + temp2) | 0);
+          hash.pop();
+          hash[4] = (hash[4] + temp1) | 0;
+        }
+        for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+      }
+      for (let i = 0; i < 8; i++) {
+        for (let j = 3; j + 1; j--) {
+          const b = (hash[i] >> (j * 8)) & 255;
+          result += (b < 16 ? '0' : '') + b.toString(16);
+        }
+      }
+      return result;
+    }
+
+    function showGate(locked) {
+      document.getElementById('login').hidden = !locked;
+      document.getElementById('app').hidden = locked;
+    }
+
+    document.getElementById('login-form').onsubmit = (e) => {
+      e.preventDefault();
+      const hash = sha256(document.getElementById('login-password').value);
+      const err = document.getElementById('login-error');
+      if (hash !== PASS_HASH) {
+        err.textContent = 'Wrong password';
+        return;
+      }
+      err.textContent = '';
+      sessionStorage.setItem(AUTH_KEY, '1');
+      if (document.getElementById('login-remember').checked) localStorage.setItem(AUTH_KEY, '1');
+      else localStorage.removeItem(AUTH_KEY);
+      document.getElementById('login-password').value = '';
+      showGate(false);
+    };
+
+    document.getElementById('logout-btn').onclick = () => {
+      localStorage.removeItem(AUTH_KEY);
+      sessionStorage.removeItem(AUTH_KEY);
+      if (openId) closeDetail();
+      showGate(true);
+    };
+
     render();
     showView('dashboard');
+    showGate(!isAuthed());
   </script>
 </body>
 </html>
