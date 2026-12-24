@@ -116,6 +116,7 @@
     .listing-main { cursor: pointer; border-radius: 8px; }
     .listing-main:hover .listing-title { color: #fbbf24; }
     .modal { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    #sold-dialog { z-index: 90; }
     .modal[hidden] { display: none; }
     .modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.72); }
     .modal-panel {
@@ -123,6 +124,7 @@
       background: #12141a; border: 1px solid rgba(255,255,255,0.08); border-radius: 18px;
       padding: 28px 24px 24px; box-shadow: 0 24px 80px rgba(0,0,0,0.55);
     }
+    .modal-panel.sold-panel { width: min(420px, 100%); max-height: none; }
     .modal-x {
       position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border-radius: 8px;
       border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
@@ -334,7 +336,7 @@
             <select id="filter-status">
               <option value="all">All statuses</option>
               <option value="active">Active</option>
-              <option value="sold">Sold both</option>
+              <option value="sold">Sold</option>
               <option value="partial">One platform sold</option>
             </select>
             <select id="filter-condition">
@@ -406,6 +408,21 @@
     </div>
   </div>
 
+  <div id="sold-dialog" class="modal" hidden>
+    <div class="modal-backdrop" data-sold-close></div>
+    <div class="modal-panel sold-panel" role="dialog" aria-modal="true" aria-labelledby="sold-heading">
+      <button type="button" class="modal-x" data-sold-close aria-label="Close">×</button>
+      <div class="detail-kicker">Mark as sold</div>
+      <h2 id="sold-heading" style="font-size:22px;font-weight:600;margin:8px 28px 6px 0">Where did it sell?</h2>
+      <p id="sold-which" class="muted" style="margin-bottom:18px"></p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button type="button" class="btn" id="sold-ebay">eBay</button>
+        <button type="button" class="btn" id="sold-reverb">Reverb</button>
+        <button type="button" class="btn btn-secondary" data-sold-close>Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
@@ -448,9 +465,16 @@
       };
     }
 
-    function fullySold(l) {
+    function soldWhere(l) {
       const p = platforms(l);
-      return p.ebay === 'sold' && p.reverb === 'sold';
+      if (p.ebay === 'sold' && p.reverb === 'sold') return 'both';
+      if (p.ebay === 'sold') return 'ebay';
+      if (p.reverb === 'sold') return 'reverb';
+      return '';
+    }
+
+    function isSold(l) {
+      return !!soldWhere(l);
     }
 
     function hasCost(l) {
@@ -482,7 +506,7 @@
     function renderStats() {
       const ebayLive = listings.filter(l => platforms(l).ebay === 'active').length;
       const reverbLive = listings.filter(l => platforms(l).reverb === 'active').length;
-      const sold = listings.filter(fullySold).length;
+      const sold = listings.filter(isSold).length;
       const active = listings.length - sold;
       document.getElementById('stats').innerHTML = `
         <div class="stat-card"><div class="stat-label">Active</div><div class="stat-value">${active}</div></div>
@@ -515,6 +539,8 @@
         const p = platforms(l);
         const profit = profitOf(l);
         const profitBit = profit == null ? '' : ` · <span style="color:${profit >= 0 ? '#34d399' : '#f87171'}">${money(profit)}</span>`;
+        const where = soldWhere(l);
+        const soldText = where === 'ebay' ? 'Sold on eBay' : where === 'reverb' ? 'Sold on Reverb' : where === 'both' ? 'Sold' : '';
         return `
         <div class="listing-row">
           <div class="listing-main" data-open="${esc(l.id)}">
@@ -532,7 +558,7 @@
             <button class="edit-btn" data-id="${esc(l.id)}">Edit</button>
             <button class="copy-btn" data-id="${esc(l.id)}">Copy</button>
             <button class="dup-btn" data-id="${esc(l.id)}">Duplicate</button>
-            ${fullySold(l) ? '<span style="color:#71717a">Sold</span>' : `<button class="mark" data-id="${esc(l.id)}">Sold both</button>`}
+            ${soldText ? `<span style="color:#71717a">${soldText}</span>` : `<button class="mark" data-id="${esc(l.id)}">Mark as sold</button>`}
             <button class="del-btn" data-id="${esc(l.id)}">Delete</button>
           </div>
         </div>`;
@@ -546,7 +572,7 @@
         };
       });
       el.querySelectorAll('.mark').forEach(btn => {
-        btn.onclick = () => setPlatform([btn.dataset.id], 'both', 'sold');
+        btn.onclick = () => askSold([btn.dataset.id]);
       });
       el.querySelectorAll('.plat').forEach(btn => {
         btn.onclick = () => {
@@ -587,8 +613,8 @@
       let items = listings.filter(l => {
         const hay = (l.title + ' ' + (l.notes || '')).toLowerCase();
         if (q && !hay.includes(q)) return false;
-        if (status === 'active' && fullySold(l)) return false;
-        if (status === 'sold' && !fullySold(l)) return false;
+        if (status === 'active' && isSold(l)) return false;
+        if (status === 'sold' && !isSold(l)) return false;
         if (status === 'partial') {
           const p = platforms(l);
           if (p.ebay === p.reverb) return false;
@@ -619,7 +645,7 @@
       bar.style.display = 'flex';
       bar.innerHTML = `
         <label class="check"><input type="checkbox" id="select-visible" ${allOn ? 'checked' : ''}> ${selected.size} selected</label>
-        <button type="button" class="btn btn-sm" id="bulk-sold">Sold both</button>
+        <button type="button" class="btn btn-sm" id="bulk-sold">Mark as sold</button>
         <button type="button" class="btn btn-sm btn-secondary" id="bulk-delete">Delete</button>
         <button type="button" class="linkish" id="bulk-clear">Clear</button>
       `;
@@ -628,7 +654,7 @@
         else visible.forEach(l => selected.delete(l.id));
         render();
       };
-      document.getElementById('bulk-sold').onclick = () => setPlatform([...selected], 'both', 'sold');
+      document.getElementById('bulk-sold').onclick = () => askSold([...selected]);
       document.getElementById('bulk-delete').onclick = () => deleteListings([...selected]);
       document.getElementById('bulk-clear').onclick = () => { selected.clear(); render(); };
     }
@@ -696,7 +722,7 @@
               ${photos.length ? `<span class="pill">${photos.length} photo${photos.length === 1 ? '' : 's'}</span>` : ''}
             </div>
             ${created ? `<div class="muted" style="margin-top:12px">Added ${esc(created)}</div>` : ''}
-            ${soldAt && fullySold(l) ? `<div class="muted">Sold ${esc(soldAt)}</div>` : ''}
+            ${soldAt && isSold(l) ? `<div class="muted">Sold ${esc(soldAt)}</div>` : ''}
           </div>
         </div>
         <div class="detail-section">
@@ -715,9 +741,9 @@
           <button type="button" class="btn btn-sm" id="detail-copy">Copy listing</button>
           <button type="button" class="btn btn-sm btn-secondary" id="detail-edit">Edit</button>
           <button type="button" class="btn btn-sm btn-secondary" id="detail-dup">Duplicate</button>
-          <button type="button" class="btn btn-sm btn-secondary" id="detail-ebay">${p.ebay === 'sold' ? 'eBay is live again' : 'Sold on eBay'}</button>
-          <button type="button" class="btn btn-sm btn-secondary" id="detail-reverb">${p.reverb === 'sold' ? 'Reverb is live again' : 'Sold on Reverb'}</button>
-          ${fullySold(l) ? '' : '<button type="button" class="btn btn-sm btn-secondary" id="detail-sold">Sold on both</button>'}
+          ${isSold(l) ? '' : '<button type="button" class="btn btn-sm btn-secondary" id="detail-sold">Mark as sold</button>'}
+          ${p.ebay === 'sold' ? '<button type="button" class="btn btn-sm btn-secondary" id="detail-ebay">eBay is live again</button>' : ''}
+          ${p.reverb === 'sold' ? '<button type="button" class="btn btn-sm btn-secondary" id="detail-reverb">Reverb is live again</button>' : ''}
           <button type="button" class="btn btn-sm btn-secondary del-btn" id="detail-del" style="border-color:rgba(248,113,113,0.35)">Delete</button>
         </div>`;
       document.querySelectorAll('.detail-thumb').forEach(btn => {
@@ -730,10 +756,12 @@
       document.getElementById('detail-edit').onclick = () => { const keep = id; closeDetail(); editListing(keep); };
       document.getElementById('detail-copy').onclick = () => copyListing(id);
       document.getElementById('detail-dup').onclick = () => { closeDetail(); duplicateListing(id); };
-      document.getElementById('detail-ebay').onclick = () => setPlatform([id], 'ebay', p.ebay === 'sold' ? 'active' : 'sold');
-      document.getElementById('detail-reverb').onclick = () => setPlatform([id], 'reverb', p.reverb === 'sold' ? 'active' : 'sold');
+      const ebayBtn = document.getElementById('detail-ebay');
+      if (ebayBtn) ebayBtn.onclick = () => setPlatform([id], 'ebay', 'active');
+      const reverbBtn = document.getElementById('detail-reverb');
+      if (reverbBtn) reverbBtn.onclick = () => setPlatform([id], 'reverb', 'active');
       const soldBtn = document.getElementById('detail-sold');
-      if (soldBtn) soldBtn.onclick = () => setPlatform([id], 'both', 'sold');
+      if (soldBtn) soldBtn.onclick = () => askSold([id]);
       document.getElementById('detail-del').onclick = () => deleteListings([id]);
       const modal = document.getElementById('detail');
       modal.hidden = false;
@@ -823,9 +851,9 @@
         if (next.ebay === cur.ebay && next.reverb === cur.reverb) return;
         l.ebay = next.ebay;
         l.reverb = next.reverb;
-        const both = next.ebay === 'sold' && next.reverb === 'sold';
-        l.sold = both;
-        l.soldAt = both ? (l.soldAt || new Date().toISOString()) : '';
+        const any = next.ebay === 'sold' || next.reverb === 'sold';
+        l.sold = any;
+        l.soldAt = any ? (l.soldAt || new Date().toISOString()) : '';
         l.updated = Date.now();
         n++;
       });
@@ -834,6 +862,25 @@
       save();
       const name = which === 'both' ? 'both' : which === 'ebay' ? 'eBay' : 'Reverb';
       showToast(state === 'sold' ? 'Marked sold on ' + name : 'Marked live on ' + name);
+    }
+
+    let soldIds = [];
+
+    function askSold(ids) {
+      const pending = ids.filter(id => {
+        const l = listings.find(x => x.id === id);
+        return l && !isSold(l);
+      });
+      if (!pending.length) { showToast('Already sold'); return; }
+      soldIds = pending;
+      const one = pending.length === 1 ? listings.find(l => l.id === pending[0]) : null;
+      document.getElementById('sold-which').textContent = one ? one.title : pending.length + ' listings';
+      document.getElementById('sold-dialog').hidden = false;
+    }
+
+    function closeSoldDialog() {
+      soldIds = [];
+      document.getElementById('sold-dialog').hidden = true;
     }
 
     function copyListing(id) {
@@ -1127,8 +1174,23 @@
       if (e.target.closest('[data-close]')) closeDetail();
     });
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && openId) closeDetail();
+      if (e.key !== 'Escape') return;
+      if (!document.getElementById('sold-dialog').hidden) { closeSoldDialog(); return; }
+      if (openId) closeDetail();
     });
+    document.getElementById('sold-dialog').addEventListener('click', e => {
+      if (e.target.closest('[data-sold-close]')) closeSoldDialog();
+    });
+    document.getElementById('sold-ebay').onclick = () => {
+      const ids = soldIds.slice();
+      closeSoldDialog();
+      setPlatform(ids, 'ebay', 'sold');
+    };
+    document.getElementById('sold-reverb').onclick = () => {
+      const ids = soldIds.slice();
+      closeSoldDialog();
+      setPlatform(ids, 'reverb', 'sold');
+    };
 
     const PASS_HASH = '0eb348646b7a0a36073c8aebd20c4092082c523faa12d8c402a4b22197d75d95';
     const AUTH_KEY = 'gearlist-auth';
