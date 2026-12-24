@@ -280,7 +280,7 @@
                 <textarea id="description" rows="5" placeholder="Excellent condition with original case..."></textarea>
                 <div class="ai-row">
                   <button type="button" class="btn btn-sm btn-secondary" id="ai-desc">Generate description</button>
-                  <span class="hint" style="margin:0">Uses title + condition</span>
+                  <span class="hint" style="margin:0">Written from the Reverb listings for this title</span>
                 </div>
               </div>
               <div class="full">
@@ -391,7 +391,7 @@
         </div>
         <div class="card">
           <h2>API Credentials</h2>
-          <p style="color:#a1a1aa;margin-bottom:16px;font-size:14px">Add your tokens when ready. Nothing is sent anywhere yet.</p>
+          <p style="color:#a1a1aa;margin-bottom:16px;font-size:14px">The Reverb token is used to look up asking prices and write descriptions. It stays in this browser. It is not saved in the public site.</p>
           <div class="form-grid">
             <div class="full">
               <label>Reverb Personal Token</label>
@@ -818,6 +818,8 @@
       document.getElementById('form-title').textContent = 'Create Listing';
       document.getElementById('submit-btn').textContent = 'Save Listing';
       document.getElementById('price-suggest').innerHTML = '';
+      comps = [];
+      compsFor = '';
     }
 
     function editListing(id) {
@@ -841,7 +843,7 @@
       renderPhotos();
       document.getElementById('form-title').textContent = 'Edit Listing';
       document.getElementById('submit-btn').textContent = 'Update Listing';
-      suggestPrice();
+      schedulePriceLookup();
       showView('create');
     }
 
@@ -1025,26 +1027,156 @@
       const title = document.getElementById('title').value.trim();
       const cond = document.getElementById('condition').value;
       if (!title) { showToast('Add a title first'); return; }
-      document.getElementById('description').value =
-        title + ' in ' + cond.toLowerCase() + ' condition.\n\n' +
-        'Fully tested and working as expected. Clean and well-maintained example of this piece. Includes original accessories where noted.\n\n' +
-        'Ideal for players and collectors looking for reliable gear. Ships securely from a smoke-free environment.\n\n' +
-        'Feel free to message with any questions or for additional photos.';
-      showToast('Description generated');
+      const write = () => {
+        if (!comps.length) { showToast('No close Reverb matches to write from'); return; }
+        document.getElementById('description').value = descriptionFromComps(title, cond, comps);
+        showToast('Description written from Reverb');
+      };
+      if (compsFor === title.toLowerCase() && comps.length) { write(); return; }
+      runPriceLookup().then(write);
     }
 
-    function suggestPrice() {
-      const title = document.getElementById('title').value.toLowerCase();
-      const price = Number(document.getElementById('price').value) || 0;
-      let suggestions = [];
-      if (title.includes('strat') || title.includes('fender')) suggestions = [1899, 2199, 2499];
-      else if (title.includes('les paul') || title.includes('gibson')) suggestions = [2499, 2899, 3299];
-      else if (title.includes('amp') || title.includes('mcintosh') || title.includes('marshall')) suggestions = [price * 0.85, price, price * 1.15].map(Math.round);
-      else suggestions = [Math.round(price * 0.9) || 0, price, Math.round(price * 1.1) || 0];
-      document.getElementById('price-suggest').innerHTML = 'Suggested: ' + suggestions.map(p => `<span data-p="${p}">$${p.toLocaleString()}</span>`).join(' · ');
-      document.querySelectorAll('#price-suggest span').forEach(s => {
+    const PRICE_STOP = new Set(['the','and','with','for','from','this','that','used','vintage','original','plus','very','good','excellent','condition','reissue']);
+    const ACCESSORY = new Set(['cover','knob','knobs','strap','pick','picks','cable','cables','stand','manual','screw','screws','footswitch','badge','decal','cloth','tuner','tuners']);
+
+    function priceWords(s) {
+      return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(/\s+/).filter(w => w.length > 1 && !PRICE_STOP.has(w));
+    }
+
+    function scoreTitle(query, title) {
+      const q = priceWords(query);
+      if (!q.length) return 0;
+      const tw = priceWords(title);
+      const tset = new Set(tw);
+      let hit = 0;
+      q.forEach(w => {
+        if (tset.has(w)) hit += 1;
+        else if (tw.some(x => x.startsWith(w) || w.startsWith(x))) hit += 0.5;
+      });
+      let score = hit / q.length;
+      if (tw.some(w => ACCESSORY.has(w) && !q.includes(w))) score -= 0.6;
+      return score;
+    }
+
+    function trimPrices(items) {
+      if (items.length < 4) return items;
+      const sorted = items.map(i => i.price).sort((a, b) => a - b);
+      const mid = sorted[Math.floor(sorted.length / 2)];
+      const kept = items.filter(i => i.price >= mid * 0.35 && i.price <= mid * 2.8);
+      return kept.length >= 3 ? kept : items;
+    }
+
+    let comps = [];
+    let compsFor = '';
+    let lookupSeq = 0;
+    let priceTimer = null;
+
+    function renderPriceSuggestion(items) {
+      const box = document.getElementById('price-suggest');
+      if (!items.length) {
+        box.textContent = 'No close Reverb matches for that title.';
+        return;
+      }
+      const prices = items.map(i => i.price).sort((a, b) => a - b);
+      const low = prices[0];
+      const high = prices[prices.length - 1];
+      const avg = Math.round(prices.reduce((a, b) => a + b, 0) / prices.length);
+      box.innerHTML = 'Reverb asking · ' + items.length + ' similar<br>' +
+        [['Low', low], ['Avg', avg], ['High', high]].map(([label, p]) =>
+          '<span data-p="' + p + '">' + label + ' $' + p.toLocaleString() + '</span>'
+        ).join(' · ');
+      box.querySelectorAll('span').forEach(s => {
         s.onclick = () => { document.getElementById('price').value = s.dataset.p; };
       });
+    }
+
+    function runPriceLookup() {
+      const title = document.getElementById('title').value.trim();
+      const box = document.getElementById('price-suggest');
+      if (title.length < 4) {
+        box.innerHTML = '';
+        comps = [];
+        compsFor = '';
+        return Promise.resolve();
+      }
+      const token = (localStorage.getItem('reverb-token') || '').trim();
+      if (!token) {
+        comps = [];
+        compsFor = '';
+        box.textContent = 'Add your Reverb token in Settings to look up prices.';
+        return Promise.resolve();
+      }
+      const seq = ++lookupSeq;
+      box.textContent = 'Checking Reverb…';
+      return fetch('https://api.reverb.com/api/listings?per_page=50&query=' + encodeURIComponent(title), {
+        headers: {
+          'Accept': 'application/hal+json',
+          'Accept-Version': '3.0',
+          'Authorization': 'Bearer ' + token
+        }
+      }).then(res => {
+        if (seq !== lookupSeq) return null;
+        if (res.status === 401 || res.status === 403) {
+          box.textContent = 'Reverb rejected that token. Check Settings.';
+          comps = [];
+          return null;
+        }
+        if (!res.ok) {
+          box.textContent = 'Reverb search failed (' + res.status + ').';
+          return null;
+        }
+        return res.json();
+      }).then(data => {
+        if (!data || seq !== lookupSeq) return;
+        const raw = (data.listings || []).map(l => ({
+          title: l.title || '',
+          price: Math.round(parseFloat(l.price && l.price.amount)),
+          condition: (l.condition && l.condition.display_name) || '',
+          description: l.description || ''
+        })).filter(l => l.price > 0 && scoreTitle(title, l.title) >= 0.45);
+        comps = trimPrices(raw);
+        compsFor = title.toLowerCase();
+        renderPriceSuggestion(comps);
+      }).catch(() => {
+        if (seq !== lookupSeq) return;
+        box.textContent = 'Could not reach Reverb.';
+      });
+    }
+
+    function schedulePriceLookup() {
+      clearTimeout(priceTimer);
+      priceTimer = setTimeout(runPriceLookup, 650);
+    }
+
+    function descriptionFromComps(title, cond, items) {
+      const prices = items.map(i => i.price).sort((a, b) => a - b);
+      const low = prices[0];
+      const high = prices[prices.length - 1];
+      const avg = Math.round(prices.reduce((a, b) => a + b, 0) / prices.length);
+      const lines = [
+        title + ' in ' + cond.toLowerCase() + ' condition.',
+        '',
+        'Similar listings on Reverb are asking ' + money(low) + ' to ' + money(high) + '. The average asking price is ' + money(avg) + ', from ' + items.length + ' listings.'
+      ];
+      const extras = [
+        ['hard case', 'a hard case'],
+        ['gig bag', 'a gig bag'],
+        ['original box', 'the original box'],
+        ['manual', 'a manual'],
+        ['footswitch', 'a footswitch']
+      ].filter(([needle]) => {
+        const hits = items.filter(c => (c.description || '').toLowerCase().includes(needle)).length;
+        return hits >= Math.max(2, Math.ceil(items.length * 0.35));
+      }).map(([, label]) => label);
+      if (extras.length) {
+        lines.push('', 'A lot of those listings include ' + extras.join(', ') + '. Note what actually ships with yours.');
+      }
+      const conds = {};
+      items.forEach(c => { if (c.condition) conds[c.condition] = (conds[c.condition] || 0) + 1; });
+      const top = Object.entries(conds).sort((a, b) => b[1] - a[1])[0];
+      if (top) lines.push('', 'Most of the comparable listings are marked ' + top[0] + '.');
+      lines.push('', 'Message with questions or for more photos.');
+      return lines.join('\n');
     }
 
     function csvCell(v) {
@@ -1205,8 +1337,7 @@
     document.getElementById('filter-photos').onchange = render;
 
     document.getElementById('ai-desc').onclick = generateDescription;
-    document.getElementById('title').oninput = suggestPrice;
-    document.getElementById('price').oninput = suggestPrice;
+    document.getElementById('title').oninput = schedulePriceLookup;
 
     const drop = document.getElementById('dropzone');
     const fileIn = document.getElementById('file-input');
