@@ -107,6 +107,46 @@
     }
     .listing-row:last-child { border-bottom: none; }
     .listing-main { display: flex; gap: 12px; align-items: center; min-width: 0; }
+
+    .listing-main { cursor: pointer; border-radius: 8px; }
+    .listing-main:hover .listing-title { color: #fbbf24; }
+    .modal { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .modal[hidden] { display: none; }
+    .modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.72); }
+    .modal-panel {
+      position: relative; width: min(760px, 100%); max-height: min(88vh, 900px); overflow: auto;
+      background: #12141a; border: 1px solid rgba(255,255,255,0.08); border-radius: 18px;
+      padding: 28px 24px 24px; box-shadow: 0 24px 80px rgba(0,0,0,0.55);
+    }
+    .modal-x {
+      position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
+      color: #fff; cursor: pointer; font-size: 18px; line-height: 1;
+    }
+    .detail-hero { display: grid; grid-template-columns: 280px 1fr; gap: 24px; align-items: start; }
+    .detail-photo, .detail-empty {
+      width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+    }
+    .detail-empty { display: flex; align-items: center; justify-content: center; color: #71717a; font-size: 13px; }
+    .detail-thumbs { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .detail-thumbs button { padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
+    .detail-thumbs button.on { border-color: #f59e0b; }
+    .detail-thumbs img { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; display: block; }
+    .detail-kicker { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #71717a; }
+    .detail-title { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin-top: 6px; padding-right: 28px; }
+    .detail-price { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; margin-top: 8px; }
+    .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+    .pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,0.06); color: #d4d4d8; }
+    .pill.live { color: #34d399; }
+    .pill.off { color: #a1a1aa; }
+    .detail-section { margin-top: 22px; }
+    .detail-section h3 { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #71717a; font-weight: 500; margin-bottom: 8px; }
+    .detail-copy { white-space: pre-wrap; color: #e4e4e7; font-size: 14px; }
+    .detail-notes { background: rgba(245,158,11,0.06); border: 1px solid rgba(245,158,11,0.18); border-radius: 10px; padding: 12px 14px; white-space: pre-wrap; color: #e4e4e7; font-size: 14px; }
+    .detail-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 24px; }
+    .muted { color: #71717a; font-size: 13px; }
+
     .row-check { width: 16px; height: 16px; accent-color: #f59e0b; flex-shrink: 0; }
     .thumb-sm { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; }
     .status { display: flex; align-items: center; gap: 6px; font-size: 13px; }
@@ -138,6 +178,7 @@
       .header { flex-direction: column; gap: 16px; }
       .listing-row { flex-direction: column; align-items: flex-start; }
       .actions { width: 100%; justify-content: flex-start; }
+      .detail-hero { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -288,6 +329,15 @@
     </main>
   </div>
 
+
+  <div id="detail" class="modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <button type="button" class="modal-x" data-close aria-label="Close">×</button>
+      <div id="detail-body"></div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
@@ -352,11 +402,11 @@
         const note = snippet(l.notes);
         return `
         <div class="listing-row">
-          <div class="listing-main">
+          <div class="listing-main" data-open="${esc(l.id)}">
             ${selectable ? `<input type="checkbox" class="row-check" data-id="${esc(l.id)}" ${selected.has(l.id) ? 'checked' : ''}>` : ''}
             ${l.photos && l.photos[0] ? `<img src="${l.photos[0]}" class="thumb-sm" alt="">` : ''}
             <div>
-              <div style="font-weight:500">${esc(l.title)}</div>
+              <div class="listing-title" style="font-weight:500">${esc(l.title)}</div>
               <div style="color:#71717a;font-size:13px;margin-top:2px">$${Number(l.price).toLocaleString()} · ${esc(l.condition)}</div>
               ${note ? `<div class="note-line">${esc(note)}</div>` : ''}
             </div>
@@ -390,6 +440,12 @@
       });
       el.querySelectorAll('.del-btn').forEach(btn => {
         btn.onclick = () => deleteListings([btn.dataset.id]);
+      });
+      el.querySelectorAll('[data-open]').forEach(node => {
+        node.onclick = e => {
+          if (e.target.closest('.row-check')) return;
+          openDetail(node.dataset.open);
+        };
       });
     }
 
@@ -460,6 +516,80 @@
         /* empty state already set */
       }
       renderBulk(filtered);
+      if (openId) {
+        if (listings.some(l => l.id === openId)) openDetail(openId);
+        else closeDetail();
+      }
+    }
+
+
+    let openId = null;
+
+    function closeDetail() {
+      openId = null;
+      const modal = document.getElementById('detail');
+      modal.hidden = true;
+      document.body.style.overflow = '';
+    }
+
+    function openDetail(id) {
+      const l = listings.find(x => x.id === id);
+      if (!l) return;
+      openId = id;
+      const photos = l.photos || [];
+      const created = l.created ? new Date(l.created).toLocaleString() : '';
+      const soldAt = l.soldAt ? new Date(l.soldAt).toLocaleString() : '';
+      const photoBlock = photos.length
+        ? `<img id="detail-photo" class="detail-photo" src="${photos[0]}" alt="">
+           ${photos.length > 1 ? `<div class="detail-thumbs">${photos.map((src, i) => `<button type="button" class="detail-thumb ${i === 0 ? 'on' : ''}" data-src="${src}"><img src="${src}" alt=""></button>`).join('')}</div>` : ''}`
+        : `<div class="detail-empty">No photos</div>`;
+      document.getElementById('detail-body').innerHTML = `
+        <div class="detail-hero">
+          <div>${photoBlock}</div>
+          <div>
+            <div class="detail-kicker">${l.sold ? 'Sold' : 'Active listing'}</div>
+            <div class="detail-title" id="detail-title">${esc(l.title)}</div>
+            <div class="detail-price">$${Number(l.price).toLocaleString()}</div>
+            <div class="pills">
+              <span class="pill">${esc(l.condition)}</span>
+              <span class="pill ${l.sold ? 'off' : 'live'}">${l.sold ? 'Sold' : 'Active'}</span>
+              <span class="pill ${l.sold ? 'off' : 'live'}">eBay</span>
+              <span class="pill ${l.sold ? 'off' : 'live'}">Reverb</span>
+              ${photos.length ? `<span class="pill">${photos.length} photo${photos.length === 1 ? '' : 's'}</span>` : ''}
+            </div>
+            ${created ? `<div class="muted" style="margin-top:12px">Added ${esc(created)}</div>` : ''}
+            ${soldAt ? `<div class="muted">Sold ${esc(soldAt)}</div>` : ''}
+          </div>
+        </div>
+        <div class="detail-section">
+          <h3>Description</h3>
+          <div class="detail-copy">${l.description ? esc(l.description) : '<span class="muted">No description yet.</span>'}</div>
+        </div>
+        <div class="detail-section">
+          <h3>Private notes</h3>
+          ${l.notes ? `<div class="detail-notes">${esc(l.notes)}</div>` : '<div class="muted">No private notes.</div>'}
+        </div>
+        <div class="detail-actions">
+          <button type="button" class="btn btn-sm" id="detail-edit">Edit</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="detail-dup">Duplicate</button>
+          ${l.sold ? '' : '<button type="button" class="btn btn-sm btn-secondary" id="detail-sold">Mark sold</button>'}
+          <button type="button" class="btn btn-sm btn-secondary del-btn" id="detail-del" style="border-color:rgba(248,113,113,0.35)">Delete</button>
+        </div>`;
+      document.querySelectorAll('.detail-thumb').forEach(btn => {
+        btn.onclick = () => {
+          document.getElementById('detail-photo').src = btn.querySelector('img').src;
+          document.querySelectorAll('.detail-thumb').forEach(b => b.classList.remove('on'));
+          btn.classList.add('on');
+        };
+      });
+      document.getElementById('detail-edit').onclick = () => { const keep = id; closeDetail(); editListing(keep); };
+      document.getElementById('detail-dup').onclick = () => { closeDetail(); duplicateListing(id); };
+      const soldBtn = document.getElementById('detail-sold');
+      if (soldBtn) soldBtn.onclick = () => markSold([id]);
+      document.getElementById('detail-del').onclick = () => deleteListings([id]);
+      const modal = document.getElementById('detail');
+      modal.hidden = false;
+      document.body.style.overflow = 'hidden';
     }
 
     function showView(view) {
@@ -719,6 +849,14 @@
     document.getElementById('reverb-token').value = localStorage.getItem('reverb-token') || '';
     document.getElementById('ebay-client').value = localStorage.getItem('ebay-client') || '';
     document.getElementById('ebay-secret').value = localStorage.getItem('ebay-secret') || '';
+
+
+    document.getElementById('detail').addEventListener('click', e => {
+      if (e.target.closest('[data-close]')) closeDetail();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && openId) closeDetail();
+    });
 
     render();
     showView('dashboard');
