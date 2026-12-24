@@ -164,15 +164,17 @@
 
     .row-check { width: 16px; height: 16px; accent-color: #f59e0b; flex-shrink: 0; }
     .thumb-sm { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; }
-    .status { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+    .status { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #a1a1aa; }
+    button.status { background: none; border: none; cursor: pointer; padding: 0; font: inherit; }
+    button.status:hover { color: #fff; }
     .dot { width: 6px; height: 6px; border-radius: 50%; }
     .green { background: #34d399; }
     .gray { background: #71717a; }
     .actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13px; color: #a1a1aa; justify-content: flex-end; }
-    .mark, .edit-btn, .dup-btn, .del-btn, .linkish {
+    .mark, .edit-btn, .dup-btn, .copy-btn, .del-btn, .linkish {
       background: none; border: none; color: #a1a1aa; cursor: pointer; font-size: 13px; padding: 0;
     }
-    .mark:hover, .edit-btn:hover, .dup-btn:hover, .linkish:hover { color: #fff; }
+    .mark:hover, .edit-btn:hover, .dup-btn:hover, .copy-btn:hover, .linkish:hover { color: #fff; }
     .del-btn { color: #f87171; }
     .del-btn:hover { color: #fca5a5; }
     .note-line { color: #71717a; font-size: 12px; margin-top: 2px; }
@@ -266,7 +268,7 @@
               </div>
               <div class="full">
                 <label>Private notes</label>
-                <textarea id="notes" rows="2" placeholder="Cost, buyer interest, repairs, what you paid..."></textarea>
+                <textarea id="notes" rows="2" placeholder="Buyer interest, repairs, serial number..."></textarea>
                 <div class="hint">Stays on this dashboard only. Not part of the public description.</div>
               </div>
               <div>
@@ -280,6 +282,28 @@
                 </select>
               </div>
               <div>
+                <label>What you paid</label>
+                <input type="number" id="cost" placeholder="800" min="0" step="0.01">
+                <div class="hint">Private. Profit is price minus this.</div>
+              </div>
+              <div>
+                <label>Shipping paid by</label>
+                <select id="ship-pay">
+                  <option value="">Not set</option>
+                  <option value="buyer">Buyer</option>
+                  <option value="seller">I pay shipping</option>
+                  <option value="pickup">Local pickup</option>
+                </select>
+              </div>
+              <div>
+                <label>Weight</label>
+                <input type="text" id="weight" placeholder="18 lb">
+              </div>
+              <div>
+                <label>Box size</label>
+                <input type="text" id="box" placeholder="24 x 18 x 12 in">
+              </div>
+              <div class="full">
                 <label>Photos</label>
                 <div class="dropzone" id="dropzone">Drop photos or click to upload</div>
                 <input type="file" id="file-input" accept="image/*" multiple style="display:none">
@@ -299,14 +323,19 @@
         <div class="card">
           <div class="list-head">
             <h2 style="margin:0">All Listings</h2>
-            <button type="button" class="btn btn-sm btn-secondary" id="export-btn">Export CSV</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap">
+              <button type="button" class="btn btn-sm btn-secondary" id="backup-export-2">Backup</button>
+              <button type="button" class="btn btn-sm btn-secondary" id="backup-import-2">Restore</button>
+              <button type="button" class="btn btn-sm btn-secondary" id="export-btn">Export CSV</button>
+            </div>
           </div>
           <div class="filters">
             <input type="text" id="search" placeholder="Search" style="width:150px">
             <select id="filter-status">
               <option value="all">All statuses</option>
               <option value="active">Active</option>
-              <option value="sold">Sold</option>
+              <option value="sold">Sold both</option>
+              <option value="partial">One platform sold</option>
             </select>
             <select id="filter-condition">
               <option value="">Any condition</option>
@@ -333,6 +362,16 @@
       </div>
 
       <div id="view-settings" style="display:none">
+        <div class="card">
+          <h2>Backup</h2>
+          <p style="color:#a1a1aa;margin-bottom:16px;font-size:14px">Download every listing, including photos, and load that file on your other device. Nothing is uploaded.</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap">
+            <button type="button" class="btn" id="backup-export">Download backup</button>
+            <button type="button" class="btn btn-secondary" id="backup-import">Import backup</button>
+          </div>
+          <input type="file" id="backup-file" accept="application/json,.json" style="display:none">
+          <div class="hint">Import merges. When the same listing is on both devices, the newer one is kept. You can replace everything instead when the file opens.</div>
+        </div>
         <div class="card">
           <h2>API Credentials</h2>
           <p style="color:#a1a1aa;margin-bottom:16px;font-size:14px">Add your tokens when ready. Nothing is sent anywhere yet.</p>
@@ -398,13 +437,57 @@
       return t.length > 80 ? t.slice(0, 80) + '…' : t;
     }
 
+    function platforms(l) {
+      if (l.ebay == null && l.reverb == null) {
+        const s = l.sold ? 'sold' : 'active';
+        return { ebay: s, reverb: s };
+      }
+      return {
+        ebay: l.ebay === 'sold' ? 'sold' : 'active',
+        reverb: l.reverb === 'sold' ? 'sold' : 'active'
+      };
+    }
+
+    function fullySold(l) {
+      const p = platforms(l);
+      return p.ebay === 'sold' && p.reverb === 'sold';
+    }
+
+    function hasCost(l) {
+      return l.cost != null && String(l.cost).trim() !== '' && !Number.isNaN(Number(l.cost));
+    }
+
+    function money(n) {
+      const v = Number(n);
+      const abs = Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
+      return (v < 0 ? '-$' : '$') + abs;
+    }
+
+    function profitOf(l) {
+      return hasCost(l) ? Number(l.price) - Number(l.cost) : null;
+    }
+
+    function shipLabel(v) {
+      return { buyer: 'Buyer pays shipping', seller: 'I pay shipping', pickup: 'Local pickup' }[v] || '';
+    }
+
+    function statusLine(l) {
+      const p = platforms(l);
+      if (p.ebay === 'sold' && p.reverb === 'sold') return 'Sold';
+      if (p.ebay === 'sold') return 'Sold on eBay';
+      if (p.reverb === 'sold') return 'Sold on Reverb';
+      return 'Active listing';
+    }
+
     function renderStats() {
-      const active = listings.filter(l => !l.sold).length;
-      const sold = listings.filter(l => l.sold).length;
+      const ebayLive = listings.filter(l => platforms(l).ebay === 'active').length;
+      const reverbLive = listings.filter(l => platforms(l).reverb === 'active').length;
+      const sold = listings.filter(fullySold).length;
+      const active = listings.length - sold;
       document.getElementById('stats').innerHTML = `
         <div class="stat-card"><div class="stat-label">Active</div><div class="stat-value">${active}</div></div>
-        <div class="stat-card"><div class="stat-label">eBay</div><div class="stat-value">${active}</div></div>
-        <div class="stat-card"><div class="stat-label">Reverb</div><div class="stat-value">${active}</div></div>
+        <div class="stat-card"><div class="stat-label">eBay</div><div class="stat-value">${ebayLive}</div></div>
+        <div class="stat-card"><div class="stat-label">Reverb</div><div class="stat-value">${reverbLive}</div></div>
         <div class="stat-card"><div class="stat-label">Sold</div><div class="stat-value" style="color:#34d399">${sold}</div></div>
       `;
     }
@@ -429,6 +512,9 @@
       }
       el.innerHTML = items.map(l => {
         const note = snippet(l.notes);
+        const p = platforms(l);
+        const profit = profitOf(l);
+        const profitBit = profit == null ? '' : ` · <span style="color:${profit >= 0 ? '#34d399' : '#f87171'}">${money(profit)}</span>`;
         return `
         <div class="listing-row">
           <div class="listing-main" data-open="${esc(l.id)}">
@@ -436,16 +522,17 @@
             ${l.photos && l.photos[0] ? `<img src="${l.photos[0]}" class="thumb-sm" alt="">` : ''}
             <div>
               <div class="listing-title" style="font-weight:500">${esc(l.title)}</div>
-              <div style="color:#71717a;font-size:13px;margin-top:2px">$${Number(l.price).toLocaleString()} · ${esc(l.condition)}</div>
+              <div style="color:#71717a;font-size:13px;margin-top:2px">$${Number(l.price).toLocaleString()} · ${esc(l.condition)}${profitBit}</div>
               ${note ? `<div class="note-line">${esc(note)}</div>` : ''}
             </div>
           </div>
           <div class="actions">
-            <span class="status"><span class="dot ${l.sold ? 'gray' : 'green'}"></span>eBay</span>
-            <span class="status"><span class="dot ${l.sold ? 'gray' : 'green'}"></span>Reverb</span>
+            <button type="button" class="status plat" data-id="${esc(l.id)}" data-plat="ebay" title="Toggle eBay"><span class="dot ${p.ebay === 'sold' ? 'gray' : 'green'}"></span>eBay</button>
+            <button type="button" class="status plat" data-id="${esc(l.id)}" data-plat="reverb" title="Toggle Reverb"><span class="dot ${p.reverb === 'sold' ? 'gray' : 'green'}"></span>Reverb</button>
             <button class="edit-btn" data-id="${esc(l.id)}">Edit</button>
+            <button class="copy-btn" data-id="${esc(l.id)}">Copy</button>
             <button class="dup-btn" data-id="${esc(l.id)}">Duplicate</button>
-            ${l.sold ? '<span style="color:#71717a">Sold</span>' : `<button class="mark" data-id="${esc(l.id)}">Mark sold</button>`}
+            ${fullySold(l) ? '<span style="color:#71717a">Sold</span>' : `<button class="mark" data-id="${esc(l.id)}">Sold both</button>`}
             <button class="del-btn" data-id="${esc(l.id)}">Delete</button>
           </div>
         </div>`;
@@ -459,7 +546,18 @@
         };
       });
       el.querySelectorAll('.mark').forEach(btn => {
-        btn.onclick = () => markSold([btn.dataset.id]);
+        btn.onclick = () => setPlatform([btn.dataset.id], 'both', 'sold');
+      });
+      el.querySelectorAll('.plat').forEach(btn => {
+        btn.onclick = () => {
+          const l = listings.find(x => x.id === btn.dataset.id);
+          if (!l) return;
+          const cur = platforms(l)[btn.dataset.plat];
+          setPlatform([l.id], btn.dataset.plat, cur === 'sold' ? 'active' : 'sold');
+        };
+      });
+      el.querySelectorAll('.copy-btn').forEach(btn => {
+        btn.onclick = () => copyListing(btn.dataset.id);
       });
       el.querySelectorAll('.edit-btn').forEach(btn => {
         btn.onclick = () => editListing(btn.dataset.id);
@@ -489,8 +587,12 @@
       let items = listings.filter(l => {
         const hay = (l.title + ' ' + (l.notes || '')).toLowerCase();
         if (q && !hay.includes(q)) return false;
-        if (status === 'active' && l.sold) return false;
-        if (status === 'sold' && !l.sold) return false;
+        if (status === 'active' && fullySold(l)) return false;
+        if (status === 'sold' && !fullySold(l)) return false;
+        if (status === 'partial') {
+          const p = platforms(l);
+          if (p.ebay === p.reverb) return false;
+        }
         if (cond && l.condition !== cond) return false;
         if (min !== '' && Number(l.price) < Number(min)) return false;
         if (max !== '' && Number(l.price) > Number(max)) return false;
@@ -517,7 +619,7 @@
       bar.style.display = 'flex';
       bar.innerHTML = `
         <label class="check"><input type="checkbox" id="select-visible" ${allOn ? 'checked' : ''}> ${selected.size} selected</label>
-        <button type="button" class="btn btn-sm" id="bulk-sold">Mark sold</button>
+        <button type="button" class="btn btn-sm" id="bulk-sold">Sold both</button>
         <button type="button" class="btn btn-sm btn-secondary" id="bulk-delete">Delete</button>
         <button type="button" class="linkish" id="bulk-clear">Clear</button>
       `;
@@ -526,7 +628,7 @@
         else visible.forEach(l => selected.delete(l.id));
         render();
       };
-      document.getElementById('bulk-sold').onclick = () => markSold([...selected]);
+      document.getElementById('bulk-sold').onclick = () => setPlatform([...selected], 'both', 'sold');
       document.getElementById('bulk-delete').onclick = () => deleteListings([...selected]);
       document.getElementById('bulk-clear').onclick = () => { selected.clear(); render(); };
     }
@@ -568,26 +670,33 @@
       const photos = l.photos || [];
       const created = l.created ? new Date(l.created).toLocaleString() : '';
       const soldAt = l.soldAt ? new Date(l.soldAt).toLocaleString() : '';
+      const p = platforms(l);
+      const profit = profitOf(l);
       const photoBlock = photos.length
         ? `<img id="detail-photo" class="detail-photo" src="${photos[0]}" alt="">
            ${photos.length > 1 ? `<div class="detail-thumbs">${photos.map((src, i) => `<button type="button" class="detail-thumb ${i === 0 ? 'on' : ''}" data-src="${src}"><img src="${src}" alt=""></button>`).join('')}</div>` : ''}`
         : `<div class="detail-empty">No photos</div>`;
+      const shipBits = [
+        l.weight ? 'Weight ' + esc(l.weight) : '',
+        l.box ? 'Box ' + esc(l.box) : '',
+        shipLabel(l.shipPay) ? esc(shipLabel(l.shipPay)) : ''
+      ].filter(Boolean);
       document.getElementById('detail-body').innerHTML = `
         <div class="detail-hero">
           <div>${photoBlock}</div>
           <div>
-            <div class="detail-kicker">${l.sold ? 'Sold' : 'Active listing'}</div>
+            <div class="detail-kicker">${esc(statusLine(l))}</div>
             <div class="detail-title" id="detail-title">${esc(l.title)}</div>
-            <div class="detail-price">$${Number(l.price).toLocaleString()}</div>
+            <div class="detail-price">${money(l.price)}</div>
+            ${profit == null ? '' : `<div class="muted" style="margin-top:6px">Paid ${money(l.cost)} · Profit <span style="color:${profit >= 0 ? '#34d399' : '#f87171'}">${money(profit)}</span></div>`}
             <div class="pills">
               <span class="pill">${esc(l.condition)}</span>
-              <span class="pill ${l.sold ? 'off' : 'live'}">${l.sold ? 'Sold' : 'Active'}</span>
-              <span class="pill ${l.sold ? 'off' : 'live'}">eBay</span>
-              <span class="pill ${l.sold ? 'off' : 'live'}">Reverb</span>
+              <span class="pill ${p.ebay === 'sold' ? 'off' : 'live'}">eBay ${p.ebay === 'sold' ? 'sold' : 'live'}</span>
+              <span class="pill ${p.reverb === 'sold' ? 'off' : 'live'}">Reverb ${p.reverb === 'sold' ? 'sold' : 'live'}</span>
               ${photos.length ? `<span class="pill">${photos.length} photo${photos.length === 1 ? '' : 's'}</span>` : ''}
             </div>
             ${created ? `<div class="muted" style="margin-top:12px">Added ${esc(created)}</div>` : ''}
-            ${soldAt ? `<div class="muted">Sold ${esc(soldAt)}</div>` : ''}
+            ${soldAt && fullySold(l) ? `<div class="muted">Sold ${esc(soldAt)}</div>` : ''}
           </div>
         </div>
         <div class="detail-section">
@@ -595,13 +704,20 @@
           <div class="detail-copy">${l.description ? esc(l.description) : '<span class="muted">No description yet.</span>'}</div>
         </div>
         <div class="detail-section">
+          <h3>Shipping</h3>
+          ${shipBits.length ? `<div class="detail-copy">${shipBits.join('<br>')}</div>` : '<div class="muted">No shipping details.</div>'}
+        </div>
+        <div class="detail-section">
           <h3>Private notes</h3>
           ${l.notes ? `<div class="detail-notes">${esc(l.notes)}</div>` : '<div class="muted">No private notes.</div>'}
         </div>
         <div class="detail-actions">
-          <button type="button" class="btn btn-sm" id="detail-edit">Edit</button>
+          <button type="button" class="btn btn-sm" id="detail-copy">Copy listing</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="detail-edit">Edit</button>
           <button type="button" class="btn btn-sm btn-secondary" id="detail-dup">Duplicate</button>
-          ${l.sold ? '' : '<button type="button" class="btn btn-sm btn-secondary" id="detail-sold">Mark sold</button>'}
+          <button type="button" class="btn btn-sm btn-secondary" id="detail-ebay">${p.ebay === 'sold' ? 'eBay is live again' : 'Sold on eBay'}</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="detail-reverb">${p.reverb === 'sold' ? 'Reverb is live again' : 'Sold on Reverb'}</button>
+          ${fullySold(l) ? '' : '<button type="button" class="btn btn-sm btn-secondary" id="detail-sold">Sold on both</button>'}
           <button type="button" class="btn btn-sm btn-secondary del-btn" id="detail-del" style="border-color:rgba(248,113,113,0.35)">Delete</button>
         </div>`;
       document.querySelectorAll('.detail-thumb').forEach(btn => {
@@ -612,9 +728,12 @@
         };
       });
       document.getElementById('detail-edit').onclick = () => { const keep = id; closeDetail(); editListing(keep); };
+      document.getElementById('detail-copy').onclick = () => copyListing(id);
       document.getElementById('detail-dup').onclick = () => { closeDetail(); duplicateListing(id); };
+      document.getElementById('detail-ebay').onclick = () => setPlatform([id], 'ebay', p.ebay === 'sold' ? 'active' : 'sold');
+      document.getElementById('detail-reverb').onclick = () => setPlatform([id], 'reverb', p.reverb === 'sold' ? 'active' : 'sold');
       const soldBtn = document.getElementById('detail-sold');
-      if (soldBtn) soldBtn.onclick = () => markSold([id]);
+      if (soldBtn) soldBtn.onclick = () => setPlatform([id], 'both', 'sold');
       document.getElementById('detail-del').onclick = () => deleteListings([id]);
       const modal = document.getElementById('detail');
       modal.hidden = false;
@@ -631,7 +750,7 @@
         dashboard: ['Dashboard', 'eBay + Reverb listings'],
         create: ['Create Listing', 'Add a new item'],
         listings: ['Listings', 'All your items'],
-        settings: ['Settings', 'API credentials']
+        settings: ['Settings', 'Backup and credentials']
       };
       document.getElementById('page-title').textContent = titles[view][0];
       document.getElementById('page-subtitle').textContent = titles[view][1];
@@ -656,6 +775,10 @@
       document.getElementById('description').value = l.description || '';
       document.getElementById('notes').value = l.notes || '';
       document.getElementById('condition').value = l.condition;
+      document.getElementById('cost').value = hasCost(l) ? l.cost : '';
+      document.getElementById('weight').value = l.weight || '';
+      document.getElementById('box').value = l.box || '';
+      document.getElementById('ship-pay').value = l.shipPay || '';
       currentPhotos = l.photos ? l.photos.slice() : [];
       renderPhotos();
       document.getElementById('form-title').textContent = 'Edit Listing';
@@ -674,27 +797,69 @@
         description: l.description || '',
         notes: l.notes || '',
         condition: l.condition,
+        cost: l.cost ?? '',
+        weight: l.weight || '',
+        box: l.box || '',
+        shipPay: l.shipPay || '',
         photos: l.photos ? l.photos.slice() : [],
+        ebay: 'active',
+        reverb: 'active',
         sold: false,
-        created: Date.now()
+        created: Date.now(),
+        updated: Date.now()
       });
       save();
       showToast('Listing duplicated');
     }
 
-    function markSold(ids) {
+    function setPlatform(ids, which, state) {
       let n = 0;
       listings.forEach(l => {
-        if (ids.includes(l.id) && !l.sold) {
-          l.sold = true;
-          l.soldAt = new Date().toISOString();
-          n++;
-        }
+        if (!ids.includes(l.id)) return;
+        const cur = platforms(l);
+        const next = { ebay: cur.ebay, reverb: cur.reverb };
+        if (which === 'ebay' || which === 'both') next.ebay = state;
+        if (which === 'reverb' || which === 'both') next.reverb = state;
+        if (next.ebay === cur.ebay && next.reverb === cur.reverb) return;
+        l.ebay = next.ebay;
+        l.reverb = next.reverb;
+        const both = next.ebay === 'sold' && next.reverb === 'sold';
+        l.sold = both;
+        l.soldAt = both ? (l.soldAt || new Date().toISOString()) : '';
+        l.updated = Date.now();
+        n++;
       });
-      if (!n) { showToast('Already sold'); return; }
-      ids.forEach(id => selected.delete(id));
+      if (!n) { showToast('No change'); return; }
+      if (state === 'sold') ids.forEach(id => selected.delete(id));
       save();
-      showToast(n === 1 ? 'Marked as sold' : n + ' marked as sold');
+      const name = which === 'both' ? 'both' : which === 'ebay' ? 'eBay' : 'Reverb';
+      showToast(state === 'sold' ? 'Marked sold on ' + name : 'Marked live on ' + name);
+    }
+
+    function copyListing(id) {
+      const l = listings.find(x => x.id === id);
+      if (!l) return;
+      const text = [l.title, money(l.price), '', l.description || ''].join('\n').trim();
+      const done = ok => showToast(ok ? 'Copied title, price, and description' : 'Could not copy');
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => done(true)).catch(() => done(copyFallback(text)));
+        return;
+      }
+      done(copyFallback(text));
+    }
+
+    function copyFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+      return ok;
     }
 
     function deleteListings(ids) {
@@ -792,16 +957,23 @@
     }
 
     function exportCsv() {
-      const header = ['title', 'price', 'condition', 'description', 'notes', 'sold', 'photo_count', 'created'];
+      const header = ['title', 'price', 'cost', 'profit', 'condition', 'ebay', 'reverb', 'weight', 'box', 'shipping_paid_by', 'description', 'notes', 'photo_count', 'created'];
       const lines = [header.join(',')];
       listings.forEach(l => {
+        const p = platforms(l);
         lines.push([
           l.title,
           l.price,
+          hasCost(l) ? l.cost : '',
+          profitOf(l) == null ? '' : profitOf(l),
           l.condition,
+          p.ebay,
+          p.reverb,
+          l.weight || '',
+          l.box || '',
+          shipLabel(l.shipPay),
           l.description || '',
           l.notes || '',
-          l.sold ? 'yes' : 'no',
           (l.photos || []).length,
           l.created ? new Date(l.created).toISOString() : ''
         ].map(csvCell).join(','));
@@ -817,12 +989,72 @@
       showToast(listings.length ? 'CSV downloaded' : 'Exported an empty CSV');
     }
 
+    function downloadBackup() {
+      const payload = { app: 'GearListerPro', exported: new Date().toISOString(), listings };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'gearlister-backup.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+      showToast(listings.length ? 'Backup downloaded' : 'Downloaded an empty backup');
+    }
+
+    function listingStamp(l) {
+      return Number(l.updated || l.created || 0);
+    }
+
+    function importBackup(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        let data;
+        try { data = JSON.parse(reader.result); }
+        catch (e) { showToast('That file is not a backup'); return; }
+        const incoming = Array.isArray(data) ? data : (data && data.listings);
+        if (!Array.isArray(incoming)) { showToast('That file is not a backup'); return; }
+        const clean = incoming.filter(l => l && l.id && l.title);
+        if (!clean.length) { showToast('Backup has no listings'); return; }
+        if (listings.length) {
+          const choice = window.prompt('Type merge or replace.\n\nmerge keeps both and uses the newer copy of each listing.\nreplace overwrites this device.\nLeave blank to cancel.', 'merge');
+          if (!choice) return;
+          const mode = choice.trim().toLowerCase();
+          if (mode !== 'merge' && mode !== 'replace') { showToast('Import cancelled'); return; }
+          if (mode === 'replace') listings = clean;
+          else {
+            const map = new Map(listings.map(l => [String(l.id), l]));
+            clean.forEach(l => {
+              const cur = map.get(String(l.id));
+              if (!cur || listingStamp(l) >= listingStamp(cur)) map.set(String(l.id), l);
+            });
+            listings = Array.from(map.values());
+          }
+        } else {
+          listings = clean;
+        }
+        selected.clear();
+        save();
+        showToast(listings.length + ' listings on this device');
+      };
+      reader.readAsText(file);
+    }
+
     document.getElementById('nav-dashboard').onclick = e => { e.preventDefault(); showView('dashboard'); };
     document.getElementById('nav-listings').onclick = e => { e.preventDefault(); showView('listings'); };
     document.getElementById('nav-settings').onclick = e => { e.preventDefault(); showView('settings'); };
     document.getElementById('new-btn').onclick = () => { resetForm(); showView('create'); };
     document.getElementById('cancel-btn').onclick = () => { resetForm(); showView('dashboard'); };
     document.getElementById('export-btn').onclick = exportCsv;
+    document.getElementById('backup-export').onclick = downloadBackup;
+    document.getElementById('backup-export-2').onclick = downloadBackup;
+    document.getElementById('backup-import').onclick = () => document.getElementById('backup-file').click();
+    document.getElementById('backup-import-2').onclick = () => document.getElementById('backup-file').click();
+    document.getElementById('backup-file').onchange = e => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (file) importBackup(file);
+    };
 
     document.getElementById('listing-form').onsubmit = e => {
       e.preventDefault();
@@ -833,14 +1065,25 @@
         description: document.getElementById('description').value,
         notes: document.getElementById('notes').value,
         condition: document.getElementById('condition').value,
-        photos: currentPhotos.slice()
+        cost: document.getElementById('cost').value,
+        weight: document.getElementById('weight').value.trim(),
+        box: document.getElementById('box').value.trim(),
+        shipPay: document.getElementById('ship-pay').value,
+        photos: currentPhotos.slice(),
+        updated: Date.now()
       };
       if (id) {
         const idx = listings.findIndex(l => l.id === id);
         if (idx > -1) listings[idx] = Object.assign({}, listings[idx], data);
         showToast('Listing updated');
       } else {
-        listings.unshift(Object.assign({ id: Date.now().toString(), sold: false, created: Date.now() }, data));
+        listings.unshift(Object.assign({
+          id: Date.now().toString(),
+          ebay: 'active',
+          reverb: 'active',
+          sold: false,
+          created: Date.now()
+        }, data));
         showToast('Listing saved');
       }
       save();
