@@ -68,7 +68,14 @@
       border-radius: 8px; padding: 10px 14px; color: #fff; font-size: 14px;
     }
     input:focus, select:focus, textarea:focus { outline: none; border-color: rgba(245,158,11,0.5); }
-    .hint { font-size: 12px; color: #71717a; margin-top: 4px; }
+    .seg { display: flex; gap: 8px; flex-wrap: wrap; }
+    .seg label {
+      display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px;
+      border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(0,0,0,0.3); color: #e4e4e7; cursor: pointer;
+    }
+    .seg input { width: auto; accent-color: #f59e0b; }
+    .seg label:has(input:checked) { border-color: rgba(245,158,11,0.7); color: #fff; }
     .full { grid-column: 1 / -1; }
     .dropzone {
       border: 1px dashed rgba(255,255,255,0.15); border-radius: 8px;
@@ -259,6 +266,14 @@
                 <label>Price</label>
                 <input type="number" id="price" placeholder="2499" required>
                 <div class="price-suggest" id="price-suggest"></div>
+              </div>
+              <div class="full">
+                <label>List on</label>
+                <div class="seg">
+                  <label><input type="radio" name="list-on" value="ebay"> eBay</label>
+                  <label><input type="radio" name="list-on" value="reverb"> Reverb</label>
+                  <label><input type="radio" name="list-on" value="both" checked> Both</label>
+                </div>
               </div>
               <div class="full">
                 <label>Description</label>
@@ -454,14 +469,19 @@
       return t.length > 80 ? t.slice(0, 80) + '…' : t;
     }
 
-    function platforms(l) {
-      if (l.ebay == null && l.reverb == null) {
-        const s = l.sold ? 'sold' : 'active';
-        return { ebay: s, reverb: s };
+    function listedOn(l) {
+      if (typeof l.listEbay === 'boolean' || typeof l.listReverb === 'boolean') {
+        return { ebay: !!l.listEbay, reverb: !!l.listReverb };
       }
+      return { ebay: true, reverb: true };
+    }
+
+    function platforms(l) {
+      const listed = listedOn(l);
+      const legacySold = l.ebay == null && l.reverb == null && !!l.sold;
       return {
-        ebay: l.ebay === 'sold' ? 'sold' : 'active',
-        reverb: l.reverb === 'sold' ? 'sold' : 'active'
+        ebay: !listed.ebay ? 'off' : ((l.ebay === 'sold' || legacySold) ? 'sold' : 'active'),
+        reverb: !listed.reverb ? 'off' : ((l.reverb === 'sold' || legacySold) ? 'sold' : 'active')
       };
     }
 
@@ -497,10 +517,13 @@
 
     function statusLine(l) {
       const p = platforms(l);
+      const listed = listedOn(l);
       if (p.ebay === 'sold' && p.reverb === 'sold') return 'Sold';
       if (p.ebay === 'sold') return 'Sold on eBay';
       if (p.reverb === 'sold') return 'Sold on Reverb';
-      return 'Active listing';
+      if (listed.ebay && !listed.reverb) return 'Listed on eBay';
+      if (listed.reverb && !listed.ebay) return 'Listed on Reverb';
+      return 'Listed on eBay and Reverb';
     }
 
     function renderStats() {
@@ -553,8 +576,8 @@
             </div>
           </div>
           <div class="actions">
-            <button type="button" class="status plat" data-id="${esc(l.id)}" data-plat="ebay" title="Toggle eBay"><span class="dot ${p.ebay === 'sold' ? 'gray' : 'green'}"></span>eBay</button>
-            <button type="button" class="status plat" data-id="${esc(l.id)}" data-plat="reverb" title="Toggle Reverb"><span class="dot ${p.reverb === 'sold' ? 'gray' : 'green'}"></span>Reverb</button>
+            ${p.ebay === 'off' ? '' : `<button type="button" class="status plat" data-id="${esc(l.id)}" data-plat="ebay" title="Toggle eBay"><span class="dot ${p.ebay === 'sold' ? 'gray' : 'green'}"></span>eBay</button>`}
+            ${p.reverb === 'off' ? '' : `<button type="button" class="status plat" data-id="${esc(l.id)}" data-plat="reverb" title="Toggle Reverb"><span class="dot ${p.reverb === 'sold' ? 'gray' : 'green'}"></span>Reverb</button>`}
             <button class="edit-btn" data-id="${esc(l.id)}">Edit</button>
             <button class="copy-btn" data-id="${esc(l.id)}">Copy</button>
             <button class="dup-btn" data-id="${esc(l.id)}">Duplicate</button>
@@ -617,7 +640,9 @@
         if (status === 'sold' && !isSold(l)) return false;
         if (status === 'partial') {
           const p = platforms(l);
-          if (p.ebay === p.reverb) return false;
+          const live = (p.ebay === 'active' ? 1 : 0) + (p.reverb === 'active' ? 1 : 0);
+          const soldN = (p.ebay === 'sold' ? 1 : 0) + (p.reverb === 'sold' ? 1 : 0);
+          if (!(live && soldN)) return false;
         }
         if (cond && l.condition !== cond) return false;
         if (min !== '' && Number(l.price) < Number(min)) return false;
@@ -717,8 +742,8 @@
             ${profit == null ? '' : `<div class="muted" style="margin-top:6px">Paid ${money(l.cost)} · Profit <span style="color:${profit >= 0 ? '#34d399' : '#f87171'}">${money(profit)}</span></div>`}
             <div class="pills">
               <span class="pill">${esc(l.condition)}</span>
-              <span class="pill ${p.ebay === 'sold' ? 'off' : 'live'}">eBay ${p.ebay === 'sold' ? 'sold' : 'live'}</span>
-              <span class="pill ${p.reverb === 'sold' ? 'off' : 'live'}">Reverb ${p.reverb === 'sold' ? 'sold' : 'live'}</span>
+              ${p.ebay === 'off' ? '' : `<span class="pill ${p.ebay === 'sold' ? 'off' : 'live'}">eBay ${p.ebay === 'sold' ? 'sold' : 'live'}</span>`}
+              ${p.reverb === 'off' ? '' : `<span class="pill ${p.reverb === 'sold' ? 'off' : 'live'}">Reverb ${p.reverb === 'sold' ? 'sold' : 'live'}</span>`}
               ${photos.length ? `<span class="pill">${photos.length} photo${photos.length === 1 ? '' : 's'}</span>` : ''}
             </div>
             ${created ? `<div class="muted" style="margin-top:12px">Added ${esc(created)}</div>` : ''}
@@ -807,6 +832,10 @@
       document.getElementById('weight').value = l.weight || '';
       document.getElementById('box').value = l.box || '';
       document.getElementById('ship-pay').value = l.shipPay || '';
+      const listed = listedOn(l);
+      const listValue = listed.ebay && listed.reverb ? 'both' : listed.ebay ? 'ebay' : listed.reverb ? 'reverb' : 'both';
+      const listRadio = document.querySelector('input[name="list-on"][value="' + listValue + '"]');
+      if (listRadio) listRadio.checked = true;
       currentPhotos = l.photos ? l.photos.slice() : [];
       renderPhotos();
       document.getElementById('form-title').textContent = 'Edit Listing';
@@ -829,6 +858,8 @@
         weight: l.weight || '',
         box: l.box || '',
         shipPay: l.shipPay || '',
+        listEbay: listedOn(l).ebay,
+        listReverb: listedOn(l).reverb,
         photos: l.photos ? l.photos.slice() : [],
         ebay: 'active',
         reverb: 'active',
@@ -846,11 +877,11 @@
         if (!ids.includes(l.id)) return;
         const cur = platforms(l);
         const next = { ebay: cur.ebay, reverb: cur.reverb };
-        if (which === 'ebay' || which === 'both') next.ebay = state;
-        if (which === 'reverb' || which === 'both') next.reverb = state;
+        if ((which === 'ebay' || which === 'both') && cur.ebay !== 'off') next.ebay = state;
+        if ((which === 'reverb' || which === 'both') && cur.reverb !== 'off') next.reverb = state;
         if (next.ebay === cur.ebay && next.reverb === cur.reverb) return;
-        l.ebay = next.ebay;
-        l.reverb = next.reverb;
+        if (next.ebay !== 'off') l.ebay = next.ebay;
+        if (next.reverb !== 'off') l.reverb = next.reverb;
         const any = next.ebay === 'sold' || next.reverb === 'sold';
         l.sold = any;
         l.soldAt = any ? (l.soldAt || new Date().toISOString()) : '';
@@ -872,9 +903,25 @@
         return l && !isSold(l);
       });
       if (!pending.length) { showToast('Already sold'); return; }
+      const ebayOnly = pending.every(id => {
+        const l = listings.find(x => x.id === id);
+        const listed = listedOn(l);
+        return listed.ebay && !listed.reverb;
+      });
+      const reverbOnly = pending.every(id => {
+        const l = listings.find(x => x.id === id);
+        const listed = listedOn(l);
+        return listed.reverb && !listed.ebay;
+      });
+      if (ebayOnly) { setPlatform(pending, 'ebay', 'sold'); return; }
+      if (reverbOnly) { setPlatform(pending, 'reverb', 'sold'); return; }
       soldIds = pending;
       const one = pending.length === 1 ? listings.find(l => l.id === pending[0]) : null;
       document.getElementById('sold-which').textContent = one ? one.title : pending.length + ' listings';
+      const anyEbay = pending.some(id => listedOn(listings.find(x => x.id === id)).ebay);
+      const anyReverb = pending.some(id => listedOn(listings.find(x => x.id === id)).reverb);
+      document.getElementById('sold-ebay').hidden = !anyEbay;
+      document.getElementById('sold-reverb').hidden = !anyReverb;
       document.getElementById('sold-dialog').hidden = false;
     }
 
@@ -1116,12 +1163,22 @@
         weight: document.getElementById('weight').value.trim(),
         box: document.getElementById('box').value.trim(),
         shipPay: document.getElementById('ship-pay').value,
+        listEbay: document.querySelector('input[name="list-on"]:checked').value !== 'reverb',
+        listReverb: document.querySelector('input[name="list-on"]:checked').value !== 'ebay',
         photos: currentPhotos.slice(),
         updated: Date.now()
       };
+      if (!data.listEbay) data.ebay = 'active';
+      if (!data.listReverb) data.reverb = 'active';
       if (id) {
         const idx = listings.findIndex(l => l.id === id);
-        if (idx > -1) listings[idx] = Object.assign({}, listings[idx], data);
+        if (idx > -1) {
+          const next = Object.assign({}, listings[idx], data);
+          const stillSold = (next.listEbay && next.ebay === 'sold') || (next.listReverb && next.reverb === 'sold');
+          next.sold = stillSold;
+          if (!stillSold) next.soldAt = '';
+          listings[idx] = next;
+        }
         showToast('Listing updated');
       } else {
         listings.unshift(Object.assign({
