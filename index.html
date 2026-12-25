@@ -2,21 +2,29 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="GearLister">
   <title>GearListerPro</title>
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="favicon-32.png" sizes="32x32">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; max-width: 100%; overflow-x: clip; }
     body {
       background: #0b0d12;
       color: #f4f4f5;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       font-size: 15px;
       line-height: 1.5;
+      min-height: 100dvh;
     }
-    .app { display: flex; min-height: 100vh; }
+    .app { display: flex; min-height: 100vh; min-height: 100dvh; width: 100%; max-width: 100%; overflow-x: clip; }
     .app[hidden] { display: none !important; }
     .sidebar {
       width: 260px;
@@ -25,14 +33,15 @@
       padding: 20px 16px;
       flex-shrink: 0;
     }
-    .logo { margin-bottom: 12px; }
+    .mobile-brand { display: none; }
+    .tabbar { display: none; }
     .logo img { height: 110px; width: auto; max-width: 100%; border-radius: 6px; }
     .nav a {
       display: block; padding: 10px 12px; border-radius: 8px; color: #a1a1aa;
       text-decoration: none; margin-bottom: 2px; font-size: 14px;
     }
     .nav a.active, .nav a:hover { background: rgba(255,255,255,0.06); color: #fff; }
-    .main { flex: 1; padding: 32px; padding-top: 142px; overflow-y: auto; position: relative; }
+    .main { flex: 1; min-width: 0; max-width: 100%; padding: 32px; padding-top: 142px; overflow-x: clip; overflow-y: auto; position: relative; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; }
     .header-actions { display: flex; gap: 8px; align-items: center; }
     #new-btn { position: absolute; top: 32px; right: 32px; }
@@ -105,7 +114,9 @@
     .photo-tools button:disabled { opacity: 0.3; cursor: default; }
     .list-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
     .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; align-items: center; }
-    .filters input, .filters select { width: auto; padding: 8px 10px; font-size: 13px; }
+    .filters input, .filters select { width: auto; min-width: 0; max-width: 100%; padding: 8px 10px; font-size: 13px; }
+    #search { width: 150px; }
+    #filter-min, #filter-max { width: 90px; }
     .check { display: flex; align-items: center; gap: 6px; color: #a1a1aa; font-size: 13px; margin: 0; }
     .check input { width: auto; accent-color: #f59e0b; }
     .bulk-bar {
@@ -122,6 +133,7 @@
 
     .listing-main { cursor: pointer; border-radius: 8px; }
     .sold-flag { color: #f59e0b; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; line-height: 1.2; margin-bottom: 2px; }
+    .listing-title, .detail-title, .detail-copy, .note-line, h1 { overflow-wrap: anywhere; }
     .modal { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 24px; }
     #sold-dialog { z-index: 90; }
     .modal[hidden] { display: none; }
@@ -196,15 +208,43 @@
     .ai-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
     .price-suggest { font-size: 13px; color: #a1a1aa; margin-top: 6px; }
     .price-suggest span { color: #f59e0b; cursor: pointer; }
+    .form-actions { margin-top: 20px; display: flex; gap: 12px; flex-wrap: wrap; }
     @media (max-width: 768px) {
       .sidebar { display: none; }
+      .mobile-brand { display: block; margin: 0 0 14px; }
+      .mobile-brand img { height: 52px; width: auto; max-width: 100%; border-radius: 6px; display: block; }
       .form-grid { grid-template-columns: 1fr; }
-      .main { padding: 20px; padding-top: 20px; }
+      .main { padding: 16px; padding-top: calc(16px + env(safe-area-inset-top)); padding-bottom: calc(84px + env(safe-area-inset-bottom)); overflow: visible; }
       #new-btn { position: static; }
-      .header { flex-direction: column; gap: 16px; }
-      .listing-row { flex-direction: column; align-items: flex-start; }
+      .header { flex-direction: column; gap: 12px; margin-bottom: 20px; }
+      .header-actions { width: 100%; }
+      .header-actions .btn { flex: 1; }
+      h1 { font-size: 24px; }
+      .listing-row { flex-direction: column; align-items: stretch; }
       .actions { width: 100%; justify-content: flex-start; }
       .detail-hero { grid-template-columns: 1fr; }
+      .modal { padding: 12px; align-items: flex-end; }
+      .modal-panel { width: 100%; max-height: 92dvh; border-radius: 16px 16px 12px 12px; padding: 22px 16px 16px; }
+      .detail-title { font-size: 22px; }
+      .filters { display: grid; grid-template-columns: 1fr 1fr; }
+      .filters input, .filters select { width: 100% !important; min-width: 0; font-size: 16px; }
+      .filters .check { grid-column: 1 / -1; }
+      input, select, textarea { font-size: 16px; }
+      .toast { left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+      .tabbar {
+        display: flex;
+        position: fixed;
+        left: 0; right: 0; bottom: 0;
+        z-index: 40;
+        background: #0e1016;
+        border-top: 1px solid rgba(255,255,255,0.08);
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      }
+      .tabbar button {
+        flex: 1; background: none; border: none; color: #a1a1aa;
+        font-size: 13px; font-weight: 500; padding: 10px 4px; border-radius: 8px; cursor: pointer;
+      }
+      .tabbar button.active { color: #f59e0b; background: rgba(245,158,11,0.12); }
     }
   </style>
 </head>
@@ -233,6 +273,9 @@
     </aside>
 
     <main class="main">
+      <div class="mobile-brand">
+        <img src="logo.jpg" alt="GearListerPro">
+      </div>
       <div class="header">
         <div>
           <h1 id="page-title">Dashboard</h1>
@@ -328,7 +371,7 @@
                 <div class="photos" id="photos"></div>
               </div>
             </div>
-            <div style="margin-top:20px; display:flex; gap:12px">
+            <div class="form-actions">
               <button type="submit" class="btn" id="submit-btn">Save Listing</button>
               <button type="button" class="btn btn-secondary" id="cancel-btn">Cancel</button>
             </div>
@@ -347,7 +390,7 @@
             </div>
           </div>
           <div class="filters">
-            <input type="text" id="search" placeholder="Search" style="width:150px">
+            <input type="text" id="search" placeholder="Search">
             <select id="filter-status">
               <option value="all">All statuses</option>
               <option value="active">Active</option>
@@ -362,8 +405,8 @@
               <option>Fair</option>
               <option>Poor</option>
             </select>
-            <input type="number" id="filter-min" placeholder="Min $" style="width:90px">
-            <input type="number" id="filter-max" placeholder="Max $" style="width:90px">
+            <input type="number" id="filter-min" placeholder="Min $">
+            <input type="number" id="filter-max" placeholder="Max $">
             <label class="check"><input type="checkbox" id="filter-photos"> Has photos</label>
             <select id="filter-sort">
               <option value="newest">Newest</option>
@@ -412,6 +455,11 @@
         </div>
       </div>
     </main>
+    <nav class="tabbar" aria-label="Sections">
+      <button type="button" data-tab="dashboard">Dashboard</button>
+      <button type="button" data-tab="listings">Listings</button>
+      <button type="button" data-tab="settings">Settings</button>
+    </nav>
   </div>
 
 
@@ -800,6 +848,9 @@
       });
       document.querySelectorAll('.nav a').forEach(a => a.classList.remove('active'));
       document.getElementById('nav-' + view)?.classList.add('active');
+      document.querySelectorAll('.tabbar button').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === view);
+      });
       const titles = {
         dashboard: ['Dashboard', 'eBay + Reverb listings'],
         create: ['Create Listing', 'Add a new item'],
@@ -1270,6 +1321,9 @@
     document.getElementById('nav-dashboard').onclick = e => { e.preventDefault(); showView('dashboard'); };
     document.getElementById('nav-listings').onclick = e => { e.preventDefault(); showView('listings'); };
     document.getElementById('nav-settings').onclick = e => { e.preventDefault(); showView('settings'); };
+    document.querySelectorAll('.tabbar button').forEach(b => {
+      b.onclick = () => showView(b.dataset.tab);
+    });
     document.getElementById('new-btn').onclick = () => { resetForm(); showView('create'); };
     document.getElementById('cancel-btn').onclick = () => { resetForm(); showView('dashboard'); };
     document.getElementById('export-btn').onclick = exportCsv;
@@ -1477,6 +1531,9 @@
     render();
     showView('dashboard');
     showGate(!isAuthed());
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   </script>
 </body>
 </html>
